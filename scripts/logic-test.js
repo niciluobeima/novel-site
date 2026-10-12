@@ -58,13 +58,13 @@ function makeDom(html, url) {
   const expectCats = Object.keys(home.window.CATEGORIES).length;
   check("首页分类 chips", chips === expectCats, `共 ${chips} 个分类（期望 ${expectCats}）`);
 
-  // 分类筛选：点击科幻（两卷均属科幻，期望 2 本）
+  // 分类筛选：点击科幻（当前 5 本书均属科幻，期望 5 本）
   const khChip = home.window.document.querySelector(".chip[data-cat='kh']");
   if (khChip) {
     khChip.dispatchEvent(new home.window.Event("click", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const afterClick = home.window.document.querySelectorAll(".novel-card").length;
-    check("分类筛选「科幻」", afterClick === 2, `过滤后 ${afterClick} 本`);
+    check("分类筛选「科幻」", afterClick === 5, `过滤后 ${afterClick} 本`);
   }
 
   // 搜索（先重置分类为全部）
@@ -79,7 +79,7 @@ function makeDom(html, url) {
     input.dispatchEvent(new home.window.Event("input", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const searchCount = home.window.document.querySelectorAll(".novel-card").length;
-    check("搜索「烬世」", searchCount === 2, `搜到 ${searchCount} 本`);
+    check("搜索「烬世」", searchCount === 5, `搜到 ${searchCount} 本`);
   }
   home.window.close();
 
