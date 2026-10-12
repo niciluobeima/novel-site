@@ -469,14 +469,6 @@ section{position:relative}
 .icon-btn.active{background:var(--green-soft);color:var(--green-deep)}
 
 /* 顶部阅读进度条 */
-.read-progress{
-  position:fixed;top:56px;left:0;right:0;height:3px;z-index:119;
-  background:transparent;pointer-events:none;
-}
-.read-progress .fill{
-  height:100%;width:0;background:var(--green-deep);
-  border-radius:0 3px 3px 0;transition:width .1s linear;
-}
 
 /* ---------- 沉浸式阅读：正文容器 ---------- */
 .reader-page{min-height:100vh}

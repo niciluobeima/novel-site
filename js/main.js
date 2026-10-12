@@ -604,23 +604,14 @@
     }
   }
 
-  /* ---------- 沉浸阅读：顶部进度条 + 自动隐藏工具条 ---------- */
+  /* ---------- 沉浸阅读：滚动自动隐藏工具条 ---------- */
   function initReaderProgress() {
     const page = $("#readerPage");
     if (!page) return;
     const topbar = $("#readerTopbar");
-    const fill = $("#readerProgressFill");
     let lastY = 0;
 
-    function updateProgress() {
-      const doc = document.documentElement;
-      const max = doc.scrollHeight - window.innerHeight;
-      const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
-      if (fill) fill.style.width = Math.min(100, pct) + "%";
-    }
-
     function onScroll() {
-      updateProgress();
       if (!topbar) return;
       const y = window.scrollY;
       // 向下滚动隐藏，向上滚动显示
@@ -633,8 +624,6 @@
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", updateProgress);
-    updateProgress();
   }
 
   /* ---------- 启动 ---------- */
