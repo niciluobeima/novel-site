@@ -20,8 +20,9 @@ const booksJs = fs.readFileSync(path.join(ROOT, "js/books.js"), "utf8");
 const mainJs = fs.readFileSync(path.join(ROOT, "js/main.js"), "utf8");
 
 const SLUG = "jinshi-v1";
+const SLUG2 = "jinshi-v2";
 const BOOK_NAME = "烬世：灰域觉醒";
-const TOTAL_CHAPTERS = 14;
+const TOTAL_CHAPTERS = 80;
 
 function makeDom(html, url) {
   const dom = new JSDOM(html, {
@@ -57,13 +58,13 @@ function makeDom(html, url) {
   const expectCats = Object.keys(home.window.CATEGORIES).length;
   check("首页分类 chips", chips === expectCats, `共 ${chips} 个分类（期望 ${expectCats}）`);
 
-  // 分类筛选：点击科幻
+  // 分类筛选：点击科幻（两卷均属科幻，期望 2 本）
   const khChip = home.window.document.querySelector(".chip[data-cat='kh']");
   if (khChip) {
     khChip.dispatchEvent(new home.window.Event("click", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const afterClick = home.window.document.querySelectorAll(".novel-card").length;
-    check("分类筛选「科幻」", afterClick === 1, `过滤后 ${afterClick} 本`);
+    check("分类筛选「科幻」", afterClick === 2, `过滤后 ${afterClick} 本`);
   }
 
   // 搜索（先重置分类为全部）
@@ -78,8 +79,7 @@ function makeDom(html, url) {
     input.dispatchEvent(new home.window.Event("input", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const searchCount = home.window.document.querySelectorAll(".novel-card").length;
-    const firstName = home.window.document.querySelector(".novel-card .nc-name")?.textContent || "";
-    check("搜索「烬世」", searchCount === 1 && firstName.includes("烬世"), firstName);
+    check("搜索「烬世」", searchCount === 2, `搜到 ${searchCount} 本`);
   }
   home.window.close();
 
@@ -92,6 +92,16 @@ function makeDom(html, url) {
   const dActions = detail.window.document.querySelectorAll(".detail-actions .btn").length;
   check("详情页操作按钮", dActions >= 2, `${dActions} 个`);
   detail.window.close();
+
+  // ---------- 第二卷详情页 ----------
+  const detail2 = makeDom(detailHtml, `http://localhost/novel.html?slug=${SLUG2}`);
+  await new Promise(r => setTimeout(r, 300));
+  const d2Title = detail2.window.document.querySelector(".detail-info h1")?.textContent || "";
+  check("第二卷详情页渲染", d2Title.includes("烬世"), d2Title);
+  const expectV2 = home.window.findNovel(SLUG2).chapters;
+  const d2Chapters = detail2.window.document.querySelectorAll(".detail-meta .dv")[2]?.textContent || "";
+  check("第二卷章节数显示", d2Chapters.includes(String(expectV2)), `${d2Chapters}（期望 ${expectV2}）`);
+  detail2.window.close();
 
   // ---------- 章节目录页 ----------
   const chHtml = fs.readFileSync(path.join(ROOT, "chapters.html"), "utf8").replace(/<script src="[^"]*"><\/script>/g, "");

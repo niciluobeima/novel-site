@@ -22,8 +22,7 @@ novel-site/
 │   ├── books.js        # 章节数据（window.BOOKS[slug] = { title, chapters }）
 │   └── main.js         # 全站公共脚本（渲染/搜索/分类/进度/阅读设置/导航）
 ├── scripts/
-│   ├── import_txt.py   # ★ txt 小说一键导入拆章脚本
-│   ├── import_jinshi.py# ★ 烬世长篇版批量导入脚本（增量更新）
+│   ├── import_book.py  # ★ 统一导入脚本（txt / md / 目录，增量更新）
 │   ├── logic-test.js   # jsdom 逻辑自测（Node）
 │   └── smoke-test.js   # 浏览器端到端冒烟测试（可选，需 playwright-core + Edge）
 └── source/             # 放置待导入的 txt 小说
@@ -67,10 +66,9 @@ python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版" --prefix jinshi
 2. 自动尝试 utf-8 / gbk / big5 编码
 3. 按「第X章 / 序章 / 楔子 / 番外」等标题拆章；md 小节标题（## 一）转为 ※ 分隔符
 4. **增量导入去重**：同一 slug 重复导入只追加新章节，已存在的跳过
-5. 写入 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`），刷新即可看到
-6. 之后 `git add . && git commit && git push` 即上线
-
-> 旧版 `import_txt.py` / `import_jinshi.py` 功能已合并进 `import_book.py`，可继续使用但不再更新。
+5. **保留手工元数据**：增量导入只刷新「字数/章节数/最新章节」，书名/作者/简介/封面配色等手工编辑内容不会被覆盖
+6. 写入 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`），刷新即可看到
+7. 之后 `git add . && git commit && git push` 即上线
 
 ---
 

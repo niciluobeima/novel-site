@@ -32,7 +32,7 @@ function check(name, ok, extra) {
   // 1. 首页
   await page.goto(BASE + "/index.html", { waitUntil: "networkidle" });
   const cardCount = await page.locator(".novel-card").count();
-  check("首页渲染小说卡片", cardCount === 1, `共 ${cardCount} 本`);
+  check("首页渲染小说卡片", cardCount === 2, `共 ${cardCount} 本`);
 
   const heroTitle = await page.locator(".hero-center h1").textContent();
   check("首页品牌标题", heroTitle.includes("拾卷"), heroTitle);
@@ -41,7 +41,7 @@ function check(name, ok, extra) {
   await page.click(".chip[data-cat='kh']");
   await page.waitForTimeout(300);
   const khCount = await page.locator(".novel-card").count();
-  check("分类筛选「科幻」", khCount === 1, `过滤后 ${khCount} 本`);
+  check("分类筛选「科幻」", khCount === 2, `过滤后 ${khCount} 本`);
   await page.click(".chip[data-cat='all']");
   await page.waitForTimeout(300);
 
@@ -51,7 +51,7 @@ function check(name, ok, extra) {
   await page.waitForTimeout(400);
   const searchCount = await page.locator(".novel-card").count();
   const searchName = await page.locator(".novel-card .nc-name").first().textContent();
-  check("搜索「烬世」", searchCount === 1 && searchName.includes("烬世"), searchName);
+  check("搜索「烬世」", searchCount === 2 && searchName.includes("烬世"), searchName);
 
   // 4. 书籍详情
   await page.goto(BASE + "/novel.html?slug=jinshi-v1", { waitUntil: "networkidle" });
@@ -63,7 +63,7 @@ function check(name, ok, extra) {
   // 5. 章节目录
   await page.goto(BASE + "/chapters.html?slug=jinshi-v1", { waitUntil: "networkidle" });
   const chapterItems = await page.locator(".chapter-item").count();
-  check("章节目录渲染", chapterItems === 14, `共 ${chapterItems} 章`);
+  check("章节目录渲染", chapterItems === 80, `共 ${chapterItems} 章`);
 
   // 6. 阅读页
   await page.goto(BASE + "/reader.html?slug=jinshi-v1&ch=0", { waitUntil: "networkidle" });

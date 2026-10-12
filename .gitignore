@@ -8,5 +8,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 
+# Python 缓存
+__pycache__/
+*.pyc
+
 # 本地小说源文件（注意：涉及版权，若需公开请确认授权后再放开）
 source/

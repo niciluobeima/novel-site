@@ -269,7 +269,13 @@ def append_to_books(path, slug, book_title, chapters, source_note):
     return True
 
 def append_to_novels(path, novel):
-    """把小说元数据追加/更新到 js/novels.js（按 slug 去重更新）"""
+    """把小说元数据追加/更新到 js/novels.js（按 slug 去重更新）。
+
+    更新已有条目时：只刷新 words / chapters / latest 三个字段，
+    其余字段（name / author / tagline / desc / tags / category /
+    status / coverClass / id）一律保留文件中的原值——避免增量导入把
+    手工编写的品牌信息覆盖掉，也避免解析长文本（desc 等）出错。
+    """
     backup(path)
     existed = False
     content = ""
@@ -278,12 +284,37 @@ def append_to_novels(path, novel):
             content = f.read()
         existed = True
 
+    # 找到该 slug 的完整对象块：从 { 到匹配的 }
     slug_pattern = re.compile(
-        r'(\n\s*\{\n\s*id:\s*"[^"]*",\n\s*slug:\s*"' + re.escape(novel["slug"]) + r'"[^}]*\})',
+        r'(\n\s*\{\n\s*id:\s*"[^"]*",\n\s*slug:\s*"' + re.escape(novel["slug"]) + r'")(.*?)(\n\s*\})',
         re.S
     )
-    if existed and slug_pattern.search(content):
-        content = slug_pattern.sub(novel_block(novel), content, count=1)
+    m = slug_pattern.search(content)
+    if existed and m:
+        # ---------- 更新已有条目：仅刷新三个统计字段 ----------
+        head, body, tail = m.groups()
+
+        def repl(field, value):
+            nonlocal body
+            if field == "latest":
+                body = re.sub(
+                    r'\blatest:\s*"(?:[^"\\]|\\.)*"',
+                    "latest: " + json.dumps(value, ensure_ascii=False),
+                    body, count=1
+                )
+            else:
+                body = re.sub(
+                    r'\b' + field + r':\s*\d+',
+                    field + ": " + str(value),
+                    body, count=1
+                )
+
+        repl("words", novel["words"])
+        repl("chapters", novel["chapters"])
+        repl("latest", novel["latest"])
+
+        new_block = head + body + tail
+        content = content[:m.start()] + new_block + content[m.end():]
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
         return True
