@@ -141,12 +141,87 @@ def chapters_from_file(path):
     raise RuntimeError(f"不支持的文件类型：{path}（支持 .txt / .md）")
 
 # ---------- 数据写入 ----------
+def convert_quotes(text):
+    """把段落中的 ASCII 直引号 " 成对转换为中文弯引号 " "。
+
+    仅对 ASCII 双引号处理；中文弯引号、单引号原样保留。
+    转换后 JSON 序列化时无需转义引号，杜绝反斜杠累积。
+    """
+    out = []
+    open_q = False
+    for ch in text:
+        if ch == '"':
+            if not open_q:
+                out.append('\u201c')  # "
+                open_q = True
+            else:
+                out.append('\u201d')  # "
+                open_q = False
+        else:
+            out.append(ch)
+    return ''.join(out)
+
 def backup(path):
     if os.path.exists(path):
         shutil.copy2(path, path + ".bak")
 
+def decode_json_string(text, pos):
+    """从 text[pos] 位置开始解码一个 JSON 值（字符串/数组），返回 (值, 结束位置)。
+
+    用 json.JSONDecoder.raw_decode 正确处理所有转义（含连续反斜杠），
+    彻底避免旧实现中正则解析导致的反斜杠指数累积。
+    """
+    dec = json.JSONDecoder()
+    while pos < len(text) and text[pos] in ' \t\r\n':
+        pos += 1
+    val, end = dec.raw_decode(text, pos)
+    return val, end
+
+
+def extract_existing_chapters(block):
+    """解析已有 books.js 块中的所有章节 → [(标题, 段落数组)]。
+
+    策略：定位每个 "content: [" 数组，向前回溯最近的 "title:"，
+    用 raw_decode 解码标题与数组，能正确处理连续反斜杠等转义。
+    由于书对象的 title 与卷的 content 之间隔着 volumes 结构，
+    最近的 title 一定是该 content 所属章节的标题。
+    """
+    chapters = []
+    for cm in re.finditer(r'\bcontent:\s*\[', block):
+        # 从 content 位置向前找最近的 title:
+        title_pos = block.rfind('title:', 0, cm.start())
+        if title_pos == -1:
+            continue
+        t_start = title_pos + len('title:')
+        try:
+            title, after_title = decode_json_string(block, t_start)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        # 确保 title 与 content 在同一对象：title 结束到 content 开始之间只能有 ", 空白"
+        between = block[after_title:cm.start()]
+        if not re.match(r'^[,，]\s*$', between):
+            continue
+        # 让 raw_decode 从 '[' 开始解码整个数组
+        c_start = cm.end() - 1
+        try:
+            paras, _ = decode_json_string(block, c_start)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(title, str) and isinstance(paras, list):
+            chapters.append((title, paras))
+    return chapters
+
+
 def append_to_books(path, slug, book_title, chapters, source_note):
-    """把章节数据追加/更新到 js/books.js（按章节标题去重，合并进已有块）"""
+    """把章节数据追加/更新到 js/books.js（按章节标题去重，合并进已有块）。
+
+    修复说明：
+    - 旧章节块【原样保留】——不再整体反序列化后重新序列化，
+      从根源上避免反斜杠指数累积。
+    - 新章节写入前统一把 ASCII 直引号转为中文弯引号（convert_quotes），
+      生成的数据无需转义引号。
+    - 支持 volumes 结构与旧扁平结构。
+    """
     backup(path)
     content = ""
     existed = False
@@ -155,12 +230,15 @@ def append_to_books(path, slug, book_title, chapters, source_note):
             content = f.read()
         existed = True
 
+    # 写入前统一把 ASCII 直引号转为中文弯引号（杜绝反斜杠转义）
+    chapters = [(convert_quotes(t), [convert_quotes(p) for p in paras]) for t, paras in chapters]
+
     # 查找该 slug 是否已有块
     existing_block = None
     block_start = None
     block_end = None
     if existed:
-        # 匹配 window.BOOKS["slug"] = { ... };  块（注意跨行）
+        # 匹配 window.BOOKS["slug"] = { ... };  块（注意跨行，兼容扁平 chapters 与 volumes 结构）
         pat = re.compile(
             r'(window\.BOOKS\["' + re.escape(slug) + r'"\]\s*=\s*\{.*?\n\s*\};)',
             re.S
@@ -173,45 +251,51 @@ def append_to_books(path, slug, book_title, chapters, source_note):
 
     if existing_block:
         # ---------- 合并进已有块 ----------
-        # 解析已有块中的章节对象（title + content 数组）
-        old_chs = []
-        obj_pat = re.compile(
-            r'title:\s*"((?:[^"\\]|\\.)*)",\s*content:\s*\[(.*?)\n\s*\]',
-            re.S
-        )
-        for om in obj_pat.finditer(existing_block):
-            t = om.group(1)
-            # 解析 content 数组中的字符串项
-            paras = re.findall(r'"((?:[^"\\]|\\.)*)"', om.group(2))
-            old_chs.append((t, paras))
-
+        # 仅解析标题做去重；旧章节对象文本保持不动
+        old_chs = extract_existing_chapters(existing_block)
         old_titles = {t for t, _ in old_chs}
         new_chs = [(t, p) for t, p in chapters if t not in old_titles]
         if not new_chs:
             print(f"  ℹ️  章节全部已存在（{len(chapters)} 章），跳过写入")
             return False
 
-        # 合并：旧章节在前，新章节在后
-        merged = old_chs + new_chs
-        chs = []
-        for title, paras in merged:
-            paras_json = json.dumps(paras, ensure_ascii=False, indent=2).replace("\n", "\n      ")
-            chs.append(
+        # 构造新章节对象文本（中文引号，JSON 序列化不会转义引号）
+        new_objs = []
+        for title, paras in new_chs:
+            paras_json = json.dumps(paras, ensure_ascii=False, indent=2).replace("\n", "\n        ")
+            new_objs.append(
                 "      {\n"
                 "        title: " + json.dumps(title, ensure_ascii=False) + ",\n"
                 "        content: " + paras_json + "\n"
                 "      }"
             )
-        new_block = (
-            "\n/* 《" + book_title + "》 由 import_book.py 生成于 "
-            + datetime.date.today().isoformat() + "，来源：" + source_note + " */\n"
-            "window.BOOKS[" + json.dumps(slug, ensure_ascii=False) + "] = {\n"
-            "  title: " + json.dumps(book_title, ensure_ascii=False) + ",\n"
-            "  chapters: [\n"
-            + ",\n".join(chs) +
-            "\n  ]\n"
-            "};\n"
-        )
+
+        # 若是 volumes 结构，追加到第一个卷的 chapters 末尾；否则追加到扁平 chapters 末尾
+        if '"volumes"' in existing_block or "'volumes'" in existing_block:
+            # 在第一个 "chapters: [" 数组的末尾（对应第一个卷）插入新章节
+            arr_pat = re.compile(r'chapters:\s*\[(.*?)\n\s*\]', re.S)
+            am = arr_pat.search(existing_block)
+            if am:
+                insert_at = am.end(1)  # 数组内容末尾
+                sep = ",\n" if am.group(1).strip() else "\n"
+                new_block = (
+                    existing_block[:insert_at] + sep + "\n".join(new_objs) + existing_block[insert_at:]
+                )
+            else:
+                new_block = existing_block
+        else:
+            # 扁平结构：在 chapters 数组末尾追加
+            arr_pat = re.compile(r'chapters:\s*\[(.*?)\n\s*\]', re.S)
+            am = arr_pat.search(existing_block)
+            if am:
+                insert_at = am.end(1)
+                sep = ",\n" if am.group(1).strip() else "\n"
+                new_block = (
+                    existing_block[:insert_at] + sep + "\n".join(new_objs) + existing_block[insert_at:]
+                )
+            else:
+                new_block = existing_block
+
         content = content[:block_start] + new_block + content[block_end:]
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
@@ -220,8 +304,8 @@ def append_to_books(path, slug, book_title, chapters, source_note):
     # ---------- 新增块 ----------
     existing_titles = set()
     if existed:
-        for m in re.finditer(r'title:\s*"((?:[^"\\]|\\.)*)"', content):
-            existing_titles.add(m.group(1))
+        for t, _ in extract_existing_chapters(content):
+            existing_titles.add(t)
 
     new_chs = [(t, p) for t, p in chapters if t not in existing_titles]
     if not new_chs:

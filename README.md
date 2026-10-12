@@ -22,9 +22,12 @@ novel-site/
 │   ├── books.js        # 章节数据（window.BOOKS[slug] = { title, volumes: [{ name, chapters }] }）
 │   └── main.js         # 全站公共脚本（渲染/搜索/分类/进度/阅读设置/导航）
 ├── scripts/
-│   ├── import_book.py  # ★ 统一导入脚本（txt / md / 目录，增量更新）
-│   ├── logic-test.js   # jsdom 逻辑自测（Node）
-│   └── smoke-test.js   # 浏览器端到端冒烟测试（可选，需 playwright-core + Edge）
+│   ├── import_book.py     # ★ 统一导入脚本（txt / md / 目录，增量更新，自动转换中文引号）
+│   ├── _regenerate_books.py  # 从源 md 一键重新生成干净的 books.js（引号规范化）
+│   ├── check_books.py     # 数据完整性检查（各卷章节数 + novels.js 一致性）
+│   ├── logic-test.js      # jsdom 逻辑自测（Node）
+│   ├── settings-test.js   # 阅读设置自测（字号/行距/字体/持久化）
+│   └── smoke-test.js      # 浏览器端到端冒烟测试（可选，需 playwright-core + Edge）
 └── source/             # 放置待导入的 txt 小说
 ```
 
@@ -57,6 +60,10 @@ python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版" --prefix jinshi
 ```
 
 > **合并为一本书**：分卷导入得到多本书后，如需合并为「一本含多卷」的书，在 `js/books.js` 末尾手工添加合并卷结构（参考现有 `window.BOOKS["jinshi"]` 的 volumes 写法），并在 `js/novels.js` 中只保留一本、删除各分卷条目即可。
+>
+> 也可直接用 `scripts/_regenerate_books.py` 从源 md 一次性重新生成只含合并书 `window.BOOKS["jinshi"]`（volumes 内联结构）的干净 `books.js`。
+
+> **引号规范化**：`import_book.py` 与 `_regenerate_books.py` 都会把正文中的 ASCII 直引号 `"` 成对转换为中文弯引号 `"` `"`，因此 `books.js` 中不需要反斜杠转义，浏览器渲染不会出现 `\` 符号。若旧数据已含反斜杠，用 `_regenerate_books.py` 重新生成即可彻底清除。
 
 可选参数：
 - `--slug`：URL 标识（英文/拼音），如 `jinshi`（不填则自动从文件名生成）
@@ -69,8 +76,10 @@ python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版" --prefix jinshi
 3. 按「第X章 / 序章 / 楔子 / 番外」等标题拆章；md 小节标题（## 一）转为 ※ 分隔符
 4. **增量导入去重**：同一 slug 重复导入只追加新章节，已存在的跳过
 5. **保留手工元数据**：增量导入只刷新「字数/章节数/最新章节」，书名/作者/简介/封面配色等手工编辑内容不会被覆盖
-6. 写入 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`），刷新即可看到
-7. 之后 `git add . && git commit && git push` 即上线
+6. **引号规范化**：写入前自动把 ASCII 直引号 `"` 转成中文弯引号 `"` `"`，数据中无需反斜杠转义，杜绝浏览器显示 `\`
+7. **安全增量合并**：旧章节原样保留（不重新序列化），新增章节追加到对应卷的 chapters 末尾，不会产生反斜杠累积
+8. 写入 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`），刷新即可看到
+9. 之后 `git add . && git commit && git push` 即上线
 
 ---
 
@@ -124,8 +133,14 @@ git push
 ## 六、自测
 
 ```bash
+# 数据完整性检查（各卷章节数 + novels.js 一致性）
+python scripts/check_books.py
+
 # 逻辑自测（无需浏览器）
 NODE_PATH=... node scripts/logic-test.js
+
+# 阅读设置自测（字号/行距/字体/持久化）
+NODE_PATH=... node scripts/settings-test.js
 
 # 浏览器端到端（可选，需要 playwright-core 与 Edge）
 node scripts/smoke-test.js
