@@ -40,27 +40,37 @@ novel-site/
 - 新增/修改章节：编辑 `js/books.js`，按 `window.BOOKS["slug"] = { title, chapters: [{ title, content }] }` 添加。
 - 保存后刷新页面即可看到。
 
-### 方式二：txt / md 一键导入（推荐，适合整本小说）
-把小说放进 `source/` 文件夹，运行：
+### 方式二：一键导入脚本（推荐，适合任何小说）
+**`scripts/import_book.py` 是统一导入工具**，txt / md / 目录都能导，一条命令搞定：
 
 ```bash
-python scripts/import_txt.py source/你的小说.txt --slug ni-de-xiaoshuo --name 书名
+# 1) 单个 txt 文件（按「第X章/序章/楔子…」自动拆章）
+python scripts/import_book.py "E:\你的小说.txt" --slug ni-de-xiaoshuo --name 书名
+
+# 2) 单个 md 文件
+python scripts/import_book.py "E:\第1章.md" --name 书名
+
+# 3) 目录（每文件一章的 md，合并为一本书）
+python scripts/import_book.py "E:\小说目录"
+
+# 4) 分卷目录（烬世模式：子目录=卷，卷内每章一个 md）→ 每卷一本书
+python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版" --prefix jinshi
 ```
 
 可选参数：
-- `--slug`：URL 标识（英文/拼音），如 `shanhai-shiyi`
-- `--name`：书名
-- `--author`：作者
-- `--category`：分类（科幻 / 玄幻 / 古言 / 都市 / 悬疑 / 漫剧）
-- `--status`：连载 / 完结
-- `--tagline`：一句话简介
-- `--desc`：完整简介
+- `--slug`：URL 标识（英文/拼音），如 `jinshi-v1`（不填则自动从文件名生成）
+- `--name`：书名 ｜ `--author`：作者 ｜ `--category`：分类 ｜ `--status`：连载/完结
+- `--tagline`：一句话简介 ｜ `--desc`：完整简介 ｜ `--prefix`：分卷目录的 slug 前缀
 
-脚本会自动：
-1. 按「第X章 / 序章 / 楔子 / 番外」等标题拆分章节
-2. 统计字数、章节数
-3. 生成数据追加到 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`）
-4. 刷新页面即可在书城看到新书
+脚本特性：
+1. 自动识别 txt / md / 目录（分卷 or 平铺）三种来源
+2. 自动尝试 utf-8 / gbk / big5 编码
+3. 按「第X章 / 序章 / 楔子 / 番外」等标题拆章；md 小节标题（## 一）转为 ※ 分隔符
+4. **增量导入去重**：同一 slug 重复导入只追加新章节，已存在的跳过
+5. 写入 `js/novels.js` 与 `js/books.js`（自动备份 `.bak`），刷新即可看到
+6. 之后 `git add . && git commit && git push` 即上线
+
+> 旧版 `import_txt.py` / `import_jinshi.py` 功能已合并进 `import_book.py`，可继续使用但不再更新。
 
 ---
 
