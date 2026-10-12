@@ -701,9 +701,25 @@ footer{
   .hero-center{padding:120px 0 60px}
   .hero-search-form{padding-left:14px}
   .hero-search-btn{padding:10px 14px;font-size:13px}
-  .novel-grid{grid-template-columns:1fr}
+  .novel-grid{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}
   .features-grid{grid-template-columns:1fr}
-  .shelf-grid{grid-template-columns:1fr}
+  .shelf-grid{grid-template-columns:1fr 1fr;gap:14px}
+  /* 手机端书城卡片紧凑化：一行 3 本，一屏约 9 本 */
+  .novel-card .nc-cover{aspect-ratio:1/1}
+  .novel-card .nc-cover .cover-title{font-size:14px;letter-spacing:.08em;padding:6px 2px}
+  .novel-card .nc-body{padding:8px 8px 10px}
+  .novel-card .nc-tag-row{display:none}
+  .novel-card .nc-name{font-size:13px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .novel-card .nc-author{display:none}
+  .novel-card .nc-desc{display:none}
+  .novel-card .nc-foot{justify-content:center;padding-top:6px}
+  .novel-card .nc-link{display:none}
+  .novel-card .nc-status{font-size:11px}
+  /* 书架卡片手机端紧凑化 */
+  .shelf-card .shelf-cover .cover-title{font-size:15px}
+  .shelf-card .shelf-body{padding:12px 12px 14px}
+  .shelf-card .shelf-name{font-size:15px}
+  .shelf-card .shelf-progress{font-size:11px;margin-bottom:8px}
   .page{padding:110px 0 50px}
   .reader-wrap{padding:100px 18px 60px}
   .reader-content{font-size:16.5px;line-height:2}
