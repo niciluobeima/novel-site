@@ -421,6 +421,31 @@ section{position:relative}
 .detail-vol-grid .dk{font-size:12px;color:var(--muted)}
 .detail-vol-grid .dv{font-size:13px;font-weight:600;color:var(--green-deep)}
 
+/* 分卷卡片：可点击 */
+.detail-vol-card{
+  display:flex;align-items:center;gap:8px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;text-decoration:none;color:inherit;
+  transition:all .2s;
+}
+.detail-vol-card:hover{border-color:var(--green-deep);box-shadow:var(--shadow);transform:translateY(-2px)}
+.detail-vol-card.current{border-color:var(--green-deep);background:var(--green-soft)}
+.detail-vol-card .dv-name{font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detail-vol-card .dv-count{font-size:12px;color:var(--muted);flex-shrink:0}
+.detail-vol-card .dv-current{font-size:11px;color:var(--green-deep);background:rgba(111,175,139,.15);border-radius:6px;padding:2px 6px;flex-shrink:0}
+.detail-vol-card .dv-arrow{color:var(--muted);font-size:12px;flex-shrink:0;transition:transform .2s}
+.detail-vol-card:hover .dv-arrow{transform:translateX(3px);color:var(--green-deep)}
+
+/* 目录页：卷切换 chips */
+.vol-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.vol-chips .chip{
+  border:1px solid var(--line);background:var(--card);color:var(--ink-soft);
+  padding:6px 14px;border-radius:20px;font-size:13px;cursor:pointer;text-decoration:none;
+  transition:all .2s;font-family:var(--font-sans);
+}
+.vol-chips .chip:hover{border-color:var(--green-deep);color:var(--green-deep)}
+.vol-chips .chip.active{background:var(--green-deep);border-color:var(--green-deep);color:#fff}
+
 /* ---------- 阅读页 ---------- */
 .reader-wrap{max-width:760px;margin:0 auto;padding:110px 24px 80px}
 .reader-head{text-align:center;margin-bottom:36px}
@@ -495,6 +520,15 @@ section{position:relative}
 .icon-btn.active{background:var(--green-soft);color:var(--green-deep)}
 
 /* 顶部阅读进度条 */
+.reader-progress-bar{
+  position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:transparent;pointer-events:none;
+}
+.reader-progress-fill{
+  height:100%;width:0%;
+  background:var(--green-deep);
+  transition:width .3s ease;
+}
 
 /* ---------- 沉浸式阅读：正文容器 ---------- */
 .reader-page{min-height:100vh}
@@ -614,6 +648,68 @@ body.reader-theme-dark .rs-opt.active{border-color:var(--green-deep);background:
 body.reader-theme-dark .theme-dot{border-color:#4A4640}
 body.reader-theme-dark .reader-book-name a{color:#E8E0D0}
 body.reader-theme-dark .reader-back,.body.reader-theme-dark .reader-book-name{color:#C8BFB0}
+
+/* ---------- 阅读页：目录抽屉 ---------- */
+.reader-mask{
+  position:fixed;inset:0;z-index:180;background:rgba(20,16,8,.45);
+  opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;
+  backdrop-filter:blur(2px);
+}
+.reader-mask.show{opacity:1;visibility:visible}
+.reader-catalog{
+  position:fixed;top:0;right:0;bottom:0;z-index:190;
+  width:min(86vw,380px);background:var(--card);
+  box-shadow:-12px 0 40px rgba(60,45,20,.16);
+  transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);
+  display:flex;flex-direction:column;
+  border-left:1px solid var(--line);
+}
+.reader-catalog.open{transform:translateX(0)}
+.rc-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 18px;border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.rc-title{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:.04em}
+.rc-body{flex:1;overflow-y:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom))}
+.rc-vol{margin-bottom:20px}
+.rc-vol-head{
+  display:flex;align-items:center;gap:10px;
+  background:linear-gradient(135deg,var(--green-soft),transparent);
+  border:1px solid var(--line);border-radius:10px;
+  padding:9px 12px;margin-bottom:8px;position:sticky;top:0;z-index:1;
+  background-color:var(--card);
+}
+.rc-vol-head .vol-badge{
+  font-family:var(--font-mono);font-size:11px;color:#fff;
+  background:var(--green-deep);border-radius:6px;padding:2px 8px;flex-shrink:0;
+}
+.rc-vol-head .vol-name{font-size:13px;font-weight:600;flex:1}
+.rc-vol-head .vol-count{font-size:11px;color:var(--muted)}
+.rc-vol-list{display:grid;gap:4px}
+.rc-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;border-radius:8px;text-decoration:none;color:inherit;
+  transition:background .15s;
+}
+.rc-item:hover{background:var(--green-soft)}
+.rc-item.current{background:var(--green-soft)}
+.rc-item .rc-ch{
+  font-family:var(--font-mono);font-size:11px;color:var(--green-deep);
+  background:rgba(111,175,139,.12);border-radius:6px;padding:2px 6px;flex-shrink:0;
+}
+.rc-item .rc-name{font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-item.current .rc-name{font-weight:600;color:var(--ink)}
+.rc-item .rc-current-tag{font-size:11px;color:var(--green-deep);flex-shrink:0}
+body.reader-lock{overflow:hidden}
+/* 夜间主题下的目录抽屉 */
+body.reader-theme-dark .reader-catalog{background:#2A2925;border-color:#3A3834}
+body.reader-theme-dark .rc-title{color:#E8E0D0}
+body.reader-theme-dark .rc-head{border-color:#3A3834}
+body.reader-theme-dark .rc-vol-head{background:linear-gradient(135deg,#33312C,transparent);background-color:#2A2925;border-color:#3A3834}
+body.reader-theme-dark .rc-item:hover{background:#33312C}
+body.reader-theme-dark .rc-item.current{background:#33312C}
+body.reader-theme-dark .rc-item .rc-ch{background:rgba(111,175,139,.18)}
+body.reader-theme-dark .reader-mask{background:rgba(0,0,0,.55)}
 
 /* 阅读页背景跟随主题 */
 .reader-page{background:var(--reader-bg,var(--paper))}

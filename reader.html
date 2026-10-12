@@ -20,9 +20,12 @@
         <a class="reader-back" href="chapters.html" id="readerBackLink">← 目录</a>
         <div class="reader-book-name"><a href="#" id="readerBookLink">书名</a></div>
         <div class="reader-tools">
+          <button class="icon-btn" id="readerCatalogBtn" aria-label="目录">☰</button>
           <button class="icon-btn" id="readerSettingsBtn" aria-label="阅读设置">⚙</button>
         </div>
       </div>
+      <!-- 阅读进度条 -->
+      <div class="reader-progress-bar"><div class="reader-progress-fill" id="readerProgressFill"></div></div>
     </header>
 
     <!-- 阅读进度条 -->
@@ -77,6 +80,16 @@
         </div>
       </div>
     </div>
+
+    <!-- 目录抽屉 -->
+    <div class="reader-catalog" id="readerCatalog">
+      <div class="rc-head">
+        <span class="rc-title">目录</span>
+        <button class="rs-close" id="readerCatalogClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="rc-body" id="readerCatalogBody"></div>
+    </div>
+    <div class="reader-mask" id="readerMask"></div>
 
   </div>
 

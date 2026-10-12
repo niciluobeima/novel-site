@@ -348,11 +348,27 @@
     document.querySelector('meta[name="description"]') &&
       (document.querySelector('meta[name="description"]').content = novel.tagline);
 
-    // 卷信息
+    // 卷信息（可点击进入对应卷目录）
     const volumes = (book && book.volumes) || [];
-    const volInfo = volumes.length ? volumes.map((v, i) =>
-      `<div class="detail-meta"><span class="dk">${v.name}</span><span class="dv">${(v.chapters || []).length} 章</span></div>`
-    ).join("") : "";
+    const progress = window.GHShelf.getProgress(slug);
+    const continueIndex = progress ? progress.chapterIndex : -1;
+    const volInfo = volumes.length ? volumes.map((v, i) => {
+      const start = volumes.slice(0, i).reduce((s, x) => s + (x.chapters || []).length, 0);
+      const isInThisVol = continueIndex >= start && continueIndex < start + (v.chapters || []).length;
+      return `
+        <a class="detail-vol-card ${isInThisVol ? 'current' : ''}" href="chapters.html?slug=${novel.slug}&vol=${i}">
+          <span class="dv-name">${v.name}</span>
+          <span class="dv-count">${(v.chapters || []).length} 章</span>
+          ${isInThisVol ? '<span class="dv-current">在读</span>' : ''}
+          <span class="dv-arrow">→</span>
+        </a>`;
+    }).join("") : "";
+
+    // 继续阅读按钮（有进度时优先显示）
+    const resumeBtn = continueIndex >= 0
+      ? `<a href="reader.html?slug=${novel.slug}&ch=${continueIndex}" class="btn btn-primary btn-block">继续阅读 · ${progress.chapterTitle || "第" + (continueIndex + 1) + "章"}</a>
+         <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-ghost btn-block" style="margin-top:8px">从头开始</a>`
+      : `<a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary btn-block">开始阅读</a>`;
 
     wrap.innerHTML = `
       <div class="breadcrumb"><a href="index.html">书城</a><span class="sep">/</span><span class="current">${novel.name}</span></div>
@@ -362,7 +378,7 @@
             <div class="cover-art"></div>
             <div class="cover-title">${novel.name}</div>
           </div>
-          <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary btn-block">开始阅读</a>
+          ${resumeBtn}
         </div>
         <div class="detail-info">
           <h1>${novel.name}</h1>
@@ -375,7 +391,7 @@
             <div class="detail-meta"><span class="dk">章节</span><span class="dv">${chapterCount} 章</span></div>
             <div class="detail-meta"><span class="dk">作者</span><span class="dv">${novel.author}</span></div>
           </div>
-          ${volInfo ? `<div class="detail-volumes"><div class="dk" style="font-size:12px;color:var(--muted);margin-bottom:8px">本书分卷</div><div class="detail-vol-grid">${volInfo}</div></div>` : ''}
+          ${volInfo ? `<div class="detail-volumes"><div class="dk" style="font-size:12px;color:var(--muted);margin-bottom:8px">本书分卷 · 点击进入卷目录</div><div class="detail-vol-grid">${volInfo}</div></div>` : ''}
           <div class="detail-actions">
             <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary">开始阅读</a>
             <a href="chapters.html?slug=${novel.slug}" class="btn btn-ghost">查看目录</a>
@@ -420,6 +436,9 @@
     const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
     // 全局章节索引映射（用于跨卷跳转）
     const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
+    // 当前选中的卷（-1 = 全部）
+    const volParam = parseInt(params.get("vol"), 10);
+    let activeVol = (!isNaN(volParam) && volParam >= 0 && volParam < volumes.length) ? volParam : -1;
     let reversed = false;
 
     function renderList() {
@@ -427,6 +446,8 @@
       const sections = volumes.map((vol, vi) => {
         const chapters = vol.chapters || [];
         if (!chapters.length) return "";
+        // 若指定了卷，只渲染该卷
+        if (activeVol >= 0 && activeVol !== vi) return "";
         const items = (reversed ? chapters.slice().reverse() : chapters).map((c, ci) => {
           // 卷内展示序号（正向：ci；反向：从卷尾推算）
           const offset = reversed ? (chapters.length - 1 - ci) : ci;
@@ -458,8 +479,22 @@
           </div>`;
       }).join("");
 
+      // 卷切换 chips
+      const chips = volumes.map((vol, vi) =>
+        `<a class="chip ${activeVol === vi ? 'active' : ''}" href="chapters.html?slug=${slug}&vol=${vi}">${vol.name.replace(/^第/, '').replace(/卷[·\-]?/, '卷')}</a>`
+      ).join("");
+      const allChip = `<a class="chip ${activeVol === -1 ? 'active' : ''}" href="chapters.html?slug=${slug}">全部目录</a>`;
+
       const countBox = $("#chapterCount");
-      if (countBox) countBox.textContent = `共 ${flat.length || book.chapters.length} 章 · ${volumes.length} 卷`;
+      if (countBox) {
+        if (activeVol >= 0) {
+          countBox.textContent = `共 ${volumes[activeVol].chapters.length} 章 · ${volumes[activeVol].name}`;
+        } else {
+          countBox.textContent = `共 ${flat.length || book.chapters.length} 章 · ${volumes.length} 卷`;
+        }
+      }
+      const chipsBox = $("#volChips");
+      if (chipsBox) chipsBox.innerHTML = allChip + chips;
       $("#chapterList").innerHTML = sections;
     }
 
@@ -469,6 +504,7 @@
         <h1 class="section-title">${novel.name} · 目录</h1>
         <div class="detail-author">${novel.author} · ${novel.status}</div>
       </div>
+      <div class="vol-chips" id="volChips"></div>
       <div class="chapter-toolbar">
         <span class="chapter-count" id="chapterCount"></span>
         <button class="chapter-sort-btn" id="chapterSortBtn">倒序显示</button>
@@ -506,11 +542,64 @@
     const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
     let current = Math.max(0, Math.min(isNaN(chParam) ? 0 : chParam, flat.length - 1));
 
+    // 渲染目录抽屉
+    function renderCatalog() {
+      const body = $("#readerCatalogBody");
+      if (!body) return;
+      body.innerHTML = volumes.map((vol, vi) => {
+        const chapters = vol.chapters || [];
+        if (!chapters.length) return "";
+        const items = chapters.map((c, ci) => {
+          let gIndex = 0;
+          for (let i = 0; i < vi; i++) gIndex += (volumes[i].chapters || []).length;
+          gIndex += ci;
+          const isCurrent = gIndex === current;
+          return `
+            <a href="reader.html?slug=${slug}&ch=${gIndex}" class="rc-item ${isCurrent ? 'current' : ''}">
+              <span class="rc-ch">第 ${ci + 1} 章</span>
+              <span class="rc-name">${c.title}</span>
+              ${isCurrent ? '<span class="rc-current-tag">在读</span>' : ''}
+            </a>`;
+        }).join("");
+        return `
+          <div class="rc-vol">
+            <div class="rc-vol-head"><span class="vol-badge">卷 ${vi + 1}</span><span class="vol-name">${vol.name}</span><span class="vol-count">${chapters.length} 章</span></div>
+            <div class="rc-vol-list">${items}</div>
+          </div>`;
+      }).join("");
+    }
+
+    // 更新顶部进度条
+    function updateProgress() {
+      const fill = $("#readerProgressFill");
+      if (fill) {
+        const pct = flat.length ? Math.min(100, Math.round(((current + 1) / flat.length) * 100)) : 0;
+        fill.style.width = pct + "%";
+      }
+    }
+
+    function openCatalog() {
+      renderCatalog();
+      const cat = $("#readerCatalog");
+      const mask = $("#readerMask");
+      if (cat) cat.classList.add("open");
+      if (mask) mask.classList.add("show");
+      document.body.classList.add("reader-lock");
+    }
+    function closeCatalog() {
+      const cat = $("#readerCatalog");
+      const mask = $("#readerMask");
+      if (cat) cat.classList.remove("open");
+      if (mask) mask.classList.remove("show");
+      document.body.classList.remove("reader-lock");
+    }
+
     function renderChapter() {
       const ch = flat[current];
       document.title = novel.name + " · " + ch.title + " · 拾卷";
       // 记录阅读进度
       window.GHShelf.record(slug, current);
+      updateProgress();
 
       // 更新顶部工具条
       const bookLink = $("#readerBookLink");
@@ -567,6 +656,17 @@
     }
 
     renderChapter();
+
+    // 一次性绑定目录抽屉事件（静态元素）
+    const catBtn = $("#readerCatalogBtn");
+    if (catBtn) catBtn.addEventListener("click", (e) => { e.stopPropagation(); openCatalog(); });
+    const catClose = $("#readerCatalogClose");
+    if (catClose) catClose.addEventListener("click", closeCatalog);
+    const mask = $("#readerMask");
+    if (mask) mask.addEventListener("click", closeCatalog);
+    document.addEventListener("keydown", function esc(e) {
+      if (e.key === "Escape") closeCatalog();
+    });
   }
 
   /* ---------- 沉浸阅读：主题/字号/行距/字体设置（localStorage 持久化） ---------- */

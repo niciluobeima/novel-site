@@ -61,13 +61,22 @@ function check(name, ok, extra) {
   check("详情页书名", detailTitle.includes("烬世：灰域觉醒"), detailTitle);
   const startBtn = await page.locator("a.btn-primary:has-text('开始阅读')").first().count();
   check("详情页开始阅读按钮", startBtn > 0);
+  const volCards = await page.locator(".detail-vol-card").count();
+  check("详情页分卷卡片", volCards === 5, `${volCards} 个分卷卡片`);
 
-  // 5. 章节目录
+  // 5. 章节目录（全部 + 按卷）
   await page.goto(BASE + "/chapters.html?slug=" + SLUG, { waitUntil: "networkidle" });
   const chapterItems = await page.locator(".chapter-item").count();
   check("章节目录渲染", chapterItems === TOTAL_CHAPTERS, `共 ${chapterItems} 章`);
   const volHeads = await page.locator(".chapter-vol-head").count();
   check("目录按卷分组", volHeads === 5, `${volHeads} 个卷分组`);
+
+  // 按卷目录：点击第三卷 chip
+  await page.goto(BASE + "/chapters.html?slug=" + SLUG + "&vol=2", { waitUntil: "networkidle" });
+  const v3Items = await page.locator(".chapter-item").count();
+  check("按卷目录·第三卷", v3Items === 41, `${v3Items} 章`);
+  const v3FirstHref = await page.locator(".chapter-item").first().getAttribute("href");
+  check("按卷目录·全局索引", (v3FirstHref || "").includes("ch=150"), v3FirstHref);
 
   // 6. 阅读页
   await page.goto(BASE + "/reader.html?slug=" + SLUG + "&ch=0", { waitUntil: "networkidle" });
@@ -79,6 +88,20 @@ function check(name, ok, extra) {
   // 进度记忆
   const shelfData = await page.evaluate(() => localStorage.getItem("shijuan_shelf_v1"));
   check("阅读进度写入 localStorage", shelfData && shelfData.includes(SLUG));
+
+  // 顶部进度条
+  const progWidth = await page.locator("#readerProgressFill").evaluate(el => el.style.width);
+  check("阅读进度条", progWidth !== "");
+
+  // 目录抽屉打开/关闭
+  await page.click("#readerCatalogBtn");
+  await page.waitForTimeout(300);
+  const catOpen = await page.locator("#readerCatalog").evaluate(el => el.classList.contains("open"));
+  check("目录抽屉打开", catOpen);
+  const rcItems = await page.locator(".rc-item").count();
+  check("目录抽屉章节列表", rcItems === TOTAL_CHAPTERS, `${rcItems} 章`);
+  await page.click("#readerCatalogClose");
+  await page.waitForTimeout(300);
 
   // 下一章
   const nextBtn = page.locator("#nextCh");
