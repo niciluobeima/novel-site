@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>阅读 · 拾卷</title>
+  <meta name="description" content="沉浸式小说阅读。拾卷·阅世界。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%236FAF8B'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='%23FFFDF8' font-family='serif' font-weight='bold'>拾</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="reader-page" id="readerPage">
+
+    <!-- 顶部工具条 -->
+    <header class="reader-topbar" id="readerTopbar">
+      <div class="reader-top-inner">
+        <a class="reader-back" href="chapters.html" id="readerBackLink">← 目录</a>
+        <div class="reader-book-name"><a href="#" id="readerBookLink">书名</a></div>
+        <div class="reader-tools">
+          <button class="icon-btn" id="readerSettingsBtn" aria-label="阅读设置">⚙</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 阅读进度条 -->
+    <div class="read-progress"><div class="fill" id="readerProgressFill"></div></div>
+
+    <!-- 正文 -->
+    <main>
+      <div class="reader-wrap" id="readerWrap"></div>
+    </main>
+
+    <!-- 阅读设置面板 -->
+    <div class="reader-settings" id="readerSettings">
+      <button class="rs-close" id="readerSettingsClose" aria-label="关闭">✕</button>
+      <div class="rs-title">阅读设置</div>
+
+      <div class="rs-row">
+        <span class="rs-label">字号</span>
+        <div class="rs-options">
+          <button class="rs-opt" data-font="15">小</button>
+          <button class="rs-opt" data-font="17">中</button>
+          <button class="rs-opt" data-font="19">大</button>
+          <button class="rs-opt" data-font="21">特大</button>
+        </div>
+      </div>
+
+      <div class="rs-row">
+        <span class="rs-label">行距</span>
+        <div class="rs-options">
+          <button class="rs-opt" data-line="1.8">紧凑</button>
+          <button class="rs-opt" data-line="2.05">舒适</button>
+          <button class="rs-opt" data-line="2.3">宽松</button>
+        </div>
+      </div>
+
+      <div class="rs-row">
+        <span class="rs-label">主题</span>
+        <div class="rs-theme-dots">
+          <button class="theme-dot sepia" data-theme="sepia" title="羊皮纸"><span class="td-name">羊皮纸</span></button>
+          <button class="theme-dot paper" data-theme="paper" title="纯净白"><span class="td-name">纯净白</span></button>
+          <button class="theme-dot green" data-theme="green" title="护眼绿"><span class="td-name">护眼绿</span></button>
+          <button class="theme-dot dark" data-theme="dark" title="夜间"><span class="td-name">夜间</span></button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/novels.js"></script>
+  <script src="js/books.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

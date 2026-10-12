@@ -1,0 +1,655 @@
+/* =====================================================
+   拾卷 · 全站公共脚本
+   包含：导航、书架/阅读进度（localStorage）、
+   Toast、滚动渐显、页脚注入、小说卡片渲染
+   ===================================================== */
+(function() {
+  "use strict";
+
+  /* ---------- 工具 ---------- */
+  function $ (sel, ctx) { return (ctx || document).querySelector(sel); }
+  function $$ (sel, ctx) { return Array.from((ctx || document).querySelectorAll(sel)); }
+
+  /* ---------- 书架/阅读进度（localStorage 持久化） ---------- */
+  const SHELF_KEY = "shijuan_shelf_v1";
+  const Shelf = {
+    get() {
+      try {
+        return JSON.parse(localStorage.getItem(SHELF_KEY)) || [];
+      } catch(e) { return []; }
+    },
+    save(items) {
+      localStorage.setItem(SHELF_KEY, JSON.stringify(items));
+      window.dispatchEvent(new CustomEvent("shelf:changed", { detail: items }));
+    },
+    // 记录阅读进度
+    record(slug, chapterIndex) {
+      const items = this.get();
+      const book = window.BOOKS && window.BOOKS[slug];
+      const novel = window.findNovel && window.findNovel(slug);
+      const total = book ? book.chapters.length : 0;
+      const existing = items.find(i => i.slug === slug);
+      const entry = {
+        slug: slug,
+        name: novel ? novel.name : slug,
+        coverClass: novel ? novel.coverClass : "c1",
+        chapterIndex: chapterIndex,
+        chapterTitle: book && book.chapters[chapterIndex] ? book.chapters[chapterIndex].title : "",
+        total: total,
+        updatedAt: Date.now()
+      };
+      if (existing) {
+        existing.chapterIndex = chapterIndex;
+        existing.chapterTitle = entry.chapterTitle;
+        existing.total = total;
+        existing.updatedAt = Date.now();
+      } else {
+        items.push(entry);
+      }
+      // 最近阅读在前
+      items.sort((a, b) => b.updatedAt - a.updatedAt);
+      this.save(items);
+    },
+    // 获取某本书进度
+    getProgress(slug) {
+      return this.get().find(i => i.slug === slug) || null;
+    },
+    // 渲染书架（若存在）
+    renderShelf() {
+      const grid = $("#shelfGrid");
+      if (!grid) return;
+      const items = this.get();
+      if (!items.length) {
+        grid.innerHTML = `
+          <div class="empty" style="grid-column:1/-1">
+            <div class="e-icon">📖</div>
+            <p>书架还是空的，去书城挑一本吧。</p>
+            <a href="index.html" class="btn btn-primary">去书城逛逛</a>
+          </div>`;
+        return;
+      }
+      grid.innerHTML = items.map(it => {
+        const pct = it.total ? Math.min(100, Math.round(((it.chapterIndex + 1) / it.total) * 100)) : 0;
+        return `
+          <a href="reader.html?slug=${it.slug}&ch=${it.chapterIndex}" class="shelf-card reveal">
+            <div class="shelf-cover ${it.coverClass}">
+              <div class="cover-art"></div>
+              <div class="cover-title">${it.name}</div>
+            </div>
+            <div class="shelf-body">
+              <div class="shelf-name">${it.name}</div>
+              <div class="shelf-progress">读到：${it.chapterTitle || "第" + (it.chapterIndex + 1) + "章"} · ${pct}%</div>
+              <div class="progress-bar"><div class="fill" style="width:${pct}%"></div></div>
+              <div class="shelf-resume">继续阅读 <span class="arrow">→</span></div>
+            </div>
+          </a>`;
+      }).join("");
+      initReveal();
+    }
+  };
+  window.GHShelf = Shelf;
+
+  /* ---------- 初始化：导航状态 ---------- */
+  function initNav() {
+    const nav = $("#nav");
+    if (!nav) return;
+    const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 20);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // 移动端汉堡菜单
+    const burger = $(".nav-burger");
+    const links = $(".nav-links");
+    if (burger && links) {
+      burger.addEventListener("click", () => {
+        burger.classList.toggle("open");
+        links.classList.toggle("open");
+      });
+      $$("a", links).forEach(a => a.addEventListener("click", () => {
+        burger.classList.remove("open");
+        links.classList.remove("open");
+      }));
+    }
+
+    // 高亮当前页导航
+    const current = location.pathname.split("/").pop() || "index.html";
+    const map = {
+      "index.html": "home",
+      "library.html": "library"
+    };
+    const activeKey = map[current];
+    $$(".nav-links a").forEach(a => {
+      if (a.dataset.page === activeKey) a.classList.add("active");
+    });
+  }
+
+  /* ---------- Toast ---------- */
+  function showToast(msg, duration) {
+    let toast = $("#toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.className = "toast";
+      toast.id = "toast";
+      toast.innerHTML = '<span class="tick">✓</span><span class="toast-msg"></span>';
+      document.body.appendChild(toast);
+    }
+    $(".toast-msg", toast).textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove("show"), duration || 3000);
+  }
+  window.GHToast = showToast;
+
+  /* ---------- 滚动渐显 ---------- */
+  function initReveal() {
+    const els = $$(".reveal");
+    if (!els.length) return;
+    if (!("IntersectionObserver" in window)) {
+      els.forEach(el => el.classList.add("in"));
+      return;
+    }
+    const ob = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          ob.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    els.forEach(el => ob.observe(el));
+  }
+
+  /* ---------- 页脚注入（统一多页页脚） ---------- */
+  function injectFooter() {
+    if (document.getElementById("siteFooter")) return;
+    const footer = document.createElement("footer");
+    footer.id = "siteFooter";
+    footer.innerHTML = `
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-logo"><span class="dot"></span>拾卷</div>
+          <div class="footer-slogan">拾卷 · 阅世界</div>
+          <p>一个安静的小说与漫剧观看站。让每一次翻开，都成为一段旅程的开始。</p>
+        </div>
+        <div class="footer-col">
+          <h4>书城</h4>
+          <ul>
+            <li><a href="index.html">首页书城</a></li>
+            <li><a href="library.html">我的书架</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>分类</h4>
+          <ul id="footerCats"></ul>
+        </div>
+        <div class="footer-col">
+          <h4>漫剧</h4>
+          <ul>
+            <li><a href="index.html">漫剧频道</a></li>
+            <li><a href="index.html#manju">即将上线</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div class="footer-inner">
+          <div class="footer-copy">© 2026 拾卷 · <span class="mono">SHIJUAN · READ THE WORLD</span></div>
+          <div class="footer-links" style="display:flex;gap:16px">
+            <a href="index.html" style="font-size:12px;color:var(--muted);text-decoration:none">书城</a>
+            <a href="library.html" style="font-size:12px;color:var(--muted);text-decoration:none">书架</a>
+          </div>
+        </div>
+      </div>
+    `;
+    // 注入分类链接
+    const catsBox = $("#footerCats", footer);
+    if (catsBox && window.CATEGORIES) {
+      const keys = Object.keys(window.CATEGORIES).filter(k => k !== "全部");
+      catsBox.innerHTML = keys.map(k => `<li><a href="index.html?cat=${window.CATEGORIES[k]}">${k}</a></li>`).join("");
+    }
+    document.body.appendChild(footer);
+  }
+
+  /* ---------- 小说卡片渲染 ---------- */
+  function renderNovelCards(novels, container, opts) {
+    opts = opts || {};
+    const grid = typeof container === "string" ? $(container) : container;
+    if (!grid) return;
+    if (!novels.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="e-icon">🔍</div><p>没有找到匹配的小说，换个关键词试试。</p></div>`;
+      return;
+    }
+    grid.innerHTML = novels.map(n => `
+      <a href="novel.html?slug=${n.slug}" class="novel-card reveal">
+        <div class="nc-cover ${n.coverClass}">
+          <div class="cover-art"></div>
+          <div class="cover-title">${n.name}</div>
+        </div>
+        <div class="nc-body">
+          <div class="nc-tag-row">${n.tags.map(t => `<span class="tag ${n.tagClass || 'green'}">${t}</span>`).join("")}</div>
+          <div class="nc-name">${n.name}</div>
+          <div class="nc-author">${n.author}</div>
+          <div class="nc-desc">${n.tagline || n.desc}</div>
+          <div class="nc-foot">
+            <span class="nc-status ${n.status === '完结' ? 'finished' : 'ongoing'}">${n.status}</span>
+            <span class="nc-link">查看详情 <span class="arrow">→</span></span>
+          </div>
+        </div>
+      </a>
+    `).join("");
+    // 重新触发渐显
+    initReveal();
+  }
+  window.GHRenderNovels = renderNovelCards;
+
+  /* ---------- 首页：书城（分类+搜索+排序） ---------- */
+  function initHome() {
+    const grid = $("#homeNovelGrid");
+    if (!grid) return;
+
+    const state = {
+      cat: "all",
+      q: "",
+      sort: "default"
+    };
+
+    // 从 URL 读取参数
+    const params = new URLSearchParams(location.search);
+    if (params.get("cat")) state.cat = params.get("cat");
+    if (params.get("q")) {
+      state.q = params.get("q");
+      const searchInput = $("#homeSearchInput");
+      if (searchInput) searchInput.value = state.q;
+    }
+
+    function filtered() {
+      let list = window.NOVELS.slice();
+      if (state.cat !== "all") {
+        const catKey = Object.keys(window.CATEGORIES).find(k => window.CATEGORIES[k] === state.cat);
+        list = list.filter(n => n.category === catKey);
+      }
+      if (state.q) {
+        const q = state.q.trim().toLowerCase();
+        list = list.filter(n =>
+          (n.name || "").toLowerCase().includes(q) ||
+          (n.author || "").toLowerCase().includes(q) ||
+          (n.tagline || "").toLowerCase().includes(q) ||
+          (n.desc || "").toLowerCase().includes(q) ||
+          (n.tags || []).join(" ").toLowerCase().includes(q)
+        );
+      }
+      if (state.sort === "words-desc") list.sort((a, b) => (b.words || 0) - (a.words || 0));
+      if (state.sort === "words-asc") list.sort((a, b) => (a.words || 0) - (b.words || 0));
+      return list;
+    }
+
+    function render() {
+      const list = filtered();
+      renderNovelCards(list, grid);
+      const count = $("#homeCount");
+      if (count) count.textContent = `共 ${list.length} 本`;
+      // 更新分类 chips 高亮
+      $$("#homeChips .chip").forEach(c => c.classList.toggle("active", c.dataset.cat === state.cat));
+    }
+
+    // 分类 chips
+    const chips = $("#homeChips");
+    if (chips && window.CATEGORIES) {
+      chips.innerHTML = Object.keys(window.CATEGORIES).map(k => {
+        const val = window.CATEGORIES[k];
+        return `<button class="chip ${state.cat === val ? 'active' : ''}" data-cat="${val}">${k}</button>`;
+      }).join("");
+      chips.addEventListener("click", e => {
+        const chip = e.target.closest(".chip");
+        if (!chip) return;
+        state.cat = chip.dataset.cat;
+        render();
+      });
+    }
+
+    // 排序
+    const sortSel = $("#homeSort");
+    if (sortSel) {
+      sortSel.addEventListener("change", () => {
+        state.sort = sortSel.value;
+        render();
+      });
+    }
+
+    // 搜索框实时过滤
+    const searchInput = $("#homeSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        state.q = searchInput.value;
+        render();
+      });
+    }
+
+    render();
+  }
+
+  /* ---------- 书籍详情页 ---------- */
+  function initNovelDetail() {
+    const wrap = $("#novelDetail");
+    if (!wrap) return;
+    const params = new URLSearchParams(location.search);
+    const slug = params.get("slug");
+    const novel = slug ? window.findNovel(slug) : null;
+    if (!novel) {
+      wrap.innerHTML = `<div class="empty"><div class="e-icon">📕</div><p>未找到该小说。</p><a href="index.html" class="btn btn-primary">返回书城</a></div>`;
+      return;
+    }
+    const book = window.BOOKS && window.BOOKS[slug];
+    const chapterCount = book ? book.chapters.length : (novel.chapters || 0);
+    const latest = novel.latest || (book && book.chapters.length ? book.chapters[book.chapters.length - 1].title : "");
+
+    document.title = novel.name + " · 拾卷";
+    document.querySelector('meta[name="description"]') &&
+      (document.querySelector('meta[name="description"]').content = novel.tagline);
+
+    wrap.innerHTML = `
+      <div class="breadcrumb"><a href="index.html">书城</a><span class="sep">/</span><span class="current">${novel.name}</span></div>
+      <div class="detail-grid">
+        <div class="detail-cover-wrap">
+          <div class="detail-cover ${novel.coverClass}">
+            <div class="cover-art"></div>
+            <div class="cover-title">${novel.name}</div>
+          </div>
+          <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary btn-block">开始阅读</a>
+        </div>
+        <div class="detail-info">
+          <h1>${novel.name}</h1>
+          <div class="detail-author">${novel.author}</div>
+          <div class="detail-tags">${novel.tags.map(t => `<span class="tag green">${t}</span>`).join("")}</div>
+          <p class="detail-desc">${novel.desc}</p>
+          <div class="detail-meta-row">
+            <div class="detail-meta"><span class="dk">状态</span><span class="dv">${novel.status}</span></div>
+            <div class="detail-meta"><span class="dk">字数</span><span class="dv">${(novel.words / 10000).toFixed(0)} 万</span></div>
+            <div class="detail-meta"><span class="dk">章节</span><span class="dv">${chapterCount} 章</span></div>
+            <div class="detail-meta"><span class="dk">作者</span><span class="dv">${novel.author}</span></div>
+          </div>
+          <div class="detail-actions">
+            <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary">开始阅读</a>
+            <a href="chapters.html?slug=${novel.slug}" class="btn btn-ghost">查看目录</a>
+          </div>
+          <div class="detail-points">
+            <div class="detail-point">
+              <div class="dp-icon">📖</div>
+              <div class="dp-text"><b>沉浸阅读</b><span>暖白纸张风排版，字号行距舒适，适合长时间阅读。</span></div>
+            </div>
+            <div class="detail-point">
+              <div class="dp-icon">🔖</div>
+              <div class="dp-text"><b>进度记忆</b><span>自动记录阅读进度，下次打开直接续读。</span></div>
+            </div>
+            <div class="detail-point">
+              <div class="dp-icon">🎬</div>
+              <div class="dp-text"><b>漫剧筹备</b><span>「漫剧」功能即将上线，敬请期待。</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    initReveal();
+  }
+
+  /* ---------- 章节目录页 ---------- */
+  function initChapters() {
+    const wrap = $("#chapterWrap");
+    if (!wrap) return;
+    const params = new URLSearchParams(location.search);
+    const slug = params.get("slug");
+    const novel = slug ? window.findNovel(slug) : null;
+    const book = window.BOOKS && window.BOOKS[slug];
+    if (!novel || !book) {
+      wrap.innerHTML = `<div class="empty"><div class="e-icon">📕</div><p>未找到该小说或目录。</p><a href="index.html" class="btn btn-primary">返回书城</a></div>`;
+      return;
+    }
+
+    document.title = novel.name + " · 章节目录 · 拾卷";
+
+    const progress = window.GHShelf.getProgress(slug);
+    let list = book.chapters.map((c, i) => ({ index: i, title: c.title }));
+    let reversed = false;
+
+    function renderList() {
+      const arr = reversed ? list.slice().reverse() : list;
+      const items = arr.map(c => {
+        const isLast = progress && progress.chapterIndex === c.index;
+        return `
+          <a href="reader.html?slug=${slug}&ch=${c.index}" class="chapter-item">
+            <span class="ch-index">第 ${c.index + 1} 章</span>
+            <span class="ch-name">${c.title}</span>
+            ${isLast ? '<span class="tag green">读到</span>' : ''}
+            <span class="ch-arrow">→</span>
+          </a>`;
+      }).join("");
+      const countBox = $("#chapterCount");
+      if (countBox) countBox.textContent = `共 ${book.chapters.length} 章`;
+      $("#chapterList").innerHTML = items;
+    }
+
+    wrap.innerHTML = `
+      <div class="breadcrumb"><a href="index.html">书城</a><span class="sep">/</span><a href="novel.html?slug=${slug}">${novel.name}</a><span class="sep">/</span><span class="current">目录</span></div>
+      <div class="page-head" style="text-align:left;margin-bottom:20px">
+        <h1 class="section-title">${novel.name} · 目录</h1>
+        <div class="detail-author">${novel.author} · ${novel.status}</div>
+      </div>
+      <div class="chapter-toolbar">
+        <span class="chapter-count" id="chapterCount"></span>
+        <button class="chapter-sort-btn" id="chapterSortBtn">倒序显示</button>
+      </div>
+      <div id="chapterList" class="chapter-list"></div>
+    `;
+
+    renderList();
+
+    const sortBtn = $("#chapterSortBtn");
+    if (sortBtn) {
+      sortBtn.addEventListener("click", () => {
+        reversed = !reversed;
+        sortBtn.textContent = reversed ? "正序显示" : "倒序显示";
+        renderList();
+      });
+    }
+  }
+
+  /* ---------- 阅读页 ---------- */
+  function initReader() {
+    const wrap = $("#readerWrap");
+    if (!wrap) return;
+    const params = new URLSearchParams(location.search);
+    const slug = params.get("slug");
+    const chParam = parseInt(params.get("ch"), 10);
+    const novel = slug ? window.findNovel(slug) : null;
+    const book = window.BOOKS && window.BOOKS[slug];
+    if (!novel || !book || !book.chapters.length) {
+      wrap.innerHTML = `<div class="empty"><div class="e-icon">📕</div><p>未找到该章节。</p><a href="index.html" class="btn btn-primary">返回书城</a></div>`;
+      return;
+    }
+
+    let current = Math.max(0, Math.min(isNaN(chParam) ? 0 : chParam, book.chapters.length - 1));
+
+    function renderChapter() {
+      const ch = book.chapters[current];
+      document.title = novel.name + " · " + ch.title + " · 拾卷";
+      // 记录阅读进度
+      window.GHShelf.record(slug, current);
+
+      // 更新顶部工具条
+      const bookLink = $("#readerBookLink");
+      if (bookLink) {
+        bookLink.href = "novel.html?slug=" + slug;
+        bookLink.textContent = "《" + novel.name + "》";
+      }
+      const backLink = $("#readerBackLink");
+      if (backLink) backLink.href = "chapters.html?slug=" + slug;
+
+      const contentHtml = (ch.content || []).map(p => `<p>${p}</p>`).join("");
+      const prevDisabled = current <= 0 ? "disabled" : "";
+      const nextDisabled = current >= book.chapters.length - 1 ? "disabled" : "";
+
+      wrap.innerHTML = `
+        <div class="reader-head">
+          <a class="book-link" href="novel.html?slug=${slug}">《${novel.name}》</a>
+          <h1 class="reader-title">${ch.title}</h1>
+          <div class="reader-index">第 ${current + 1} 章 · 共 ${book.chapters.length} 章</div>
+        </div>
+        <div class="reader-divider"><span class="dot"></span><span>拾卷 · 阅世界</span><span class="dot"></span></div>
+        <div class="reader-content">${contentHtml}</div>
+        <div class="reader-nav">
+          <button class="btn btn-ghost" id="prevCh" ${prevDisabled}>← 上一章</button>
+          <select class="reader-chapter-select" id="chapterSelect" aria-label="选择章节">
+            ${book.chapters.map((c, i) => `<option value="${i}" ${i === current ? 'selected' : ''}>第 ${i + 1} 章 ${c.title}</option>`).join("")}
+          </select>
+          <button class="btn btn-primary" id="nextCh" ${nextDisabled}>下一章 →</button>
+        </div>
+      `;
+
+      $("#prevCh").addEventListener("click", () => {
+        if (current > 0) { current--; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      });
+      $("#nextCh").addEventListener("click", () => {
+        if (current < book.chapters.length - 1) { current++; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      });
+      $("#chapterSelect").addEventListener("change", e => {
+        current = parseInt(e.target.value, 10);
+        renderChapter();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    renderChapter();
+  }
+
+  /* ---------- 沉浸阅读：主题/字号/行距设置（localStorage 持久化） ---------- */
+  const READER_SETTINGS_KEY = "shijuan_reader_settings_v1";
+  function loadReaderSettings() {
+    try {
+      return Object.assign(
+        { theme: "sepia", fontSize: 17, lineHeight: 2.05 },
+        JSON.parse(localStorage.getItem(READER_SETTINGS_KEY)) || {}
+      );
+    } catch(e) {
+      return { theme: "sepia", fontSize: 17, lineHeight: 2.05 };
+    }
+  }
+  function saveReaderSettings(settings) {
+    try { localStorage.setItem(READER_SETTINGS_KEY, JSON.stringify(settings)); } catch(e) {}
+  }
+
+  function applyReaderSettings() {
+    const settings = loadReaderSettings();
+    const body = document.body;
+    // 清除旧主题
+    ["reader-theme-sepia", "reader-theme-paper", "reader-theme-green", "reader-theme-dark"]
+      .forEach(c => body.classList.remove(c));
+    body.classList.add("reader-theme-" + (settings.theme === "paper" ? "paper" : settings.theme));
+    body.style.setProperty("--reader-size", settings.fontSize + "px");
+    body.style.setProperty("--reader-line", settings.lineHeight);
+    // 同步设置面板 UI（若存在）
+    $$(".rs-opt[data-font]").forEach(el => {
+      el.classList.toggle("active", parseInt(el.dataset.font, 10) === settings.fontSize);
+    });
+    $$(".rs-opt[data-line]").forEach(el => {
+      el.classList.toggle("active", parseFloat(el.dataset.line) === settings.lineHeight);
+    });
+    $$(".theme-dot").forEach(el => {
+      el.classList.toggle("active", el.dataset.theme === settings.theme);
+    });
+  }
+  window.GHReaderSettings = { load: loadReaderSettings, apply: applyReaderSettings };
+
+  function initReaderSettingsPanel() {
+    const panel = $("#readerSettings");
+    if (!panel) return;
+    const settings = loadReaderSettings();
+
+    // 字号
+    $$("#readerSettings [data-font]").forEach(el => {
+      el.addEventListener("click", () => {
+        settings.fontSize = parseInt(el.dataset.font, 10);
+        saveReaderSettings(settings);
+        applyReaderSettings();
+      });
+    });
+    // 行距
+    $$("#readerSettings [data-line]").forEach(el => {
+      el.addEventListener("click", () => {
+        settings.lineHeight = parseFloat(el.dataset.line);
+        saveReaderSettings(settings);
+        applyReaderSettings();
+      });
+    });
+    // 主题
+    $$("#readerSettings [data-theme]").forEach(el => {
+      el.addEventListener("click", () => {
+        settings.theme = el.dataset.theme;
+        saveReaderSettings(settings);
+        applyReaderSettings();
+      });
+    });
+    // 打开/关闭
+    const openBtn = $("#readerSettingsBtn");
+    const closeBtn = $("#readerSettingsClose");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        panel.classList.toggle("open");
+        openBtn.classList.toggle("active", panel.classList.contains("open"));
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        panel.classList.remove("open");
+        if (openBtn) openBtn.classList.remove("active");
+      });
+    }
+  }
+
+  /* ---------- 沉浸阅读：顶部进度条 + 自动隐藏工具条 ---------- */
+  function initReaderProgress() {
+    const page = $("#readerPage");
+    if (!page) return;
+    const topbar = $("#readerTopbar");
+    const fill = $("#readerProgressFill");
+    let lastY = 0;
+
+    function updateProgress() {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
+      if (fill) fill.style.width = Math.min(100, pct) + "%";
+    }
+
+    function onScroll() {
+      updateProgress();
+      if (!topbar) return;
+      const y = window.scrollY;
+      // 向下滚动隐藏，向上滚动显示
+      if (y > lastY && y > 120) {
+        topbar.classList.add("hidden");
+      } else {
+        topbar.classList.remove("hidden");
+      }
+      lastY = y;
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    updateProgress();
+  }
+
+  /* ---------- 启动 ---------- */
+  document.addEventListener("DOMContentLoaded", () => {
+    initNav();
+    initReveal();
+    injectFooter();
+    initHome();
+    initNovelDetail();
+    initChapters();
+    initReader();
+    initReaderSettingsPanel();
+    initReaderProgress();
+    applyReaderSettings();
+    window.GHShelf.renderShelf();
+    window.addEventListener("shelf:changed", () => window.GHShelf.renderShelf());
+  });
+})();

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>我的书架 · 拾卷</title>
+  <meta name="description" content="我的书架，最近阅读的小说与阅读进度。拾卷·阅世界。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%236FAF8B'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='%23FFFDF8' font-family='serif' font-weight='bold'>拾</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav id="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="logo"><span class="dot"></span>拾卷<span class="slogan">· 阅世界</span></a>
+      <ul class="nav-links">
+        <li><a href="index.html" data-page="home">书城</a></li>
+        <li><a href="library.html" data-page="library">书架</a></li>
+      </ul>
+      <div class="nav-cta">
+        <a href="library.html" class="btn btn-primary btn-sm">我的书架</a>
+        <button class="nav-burger" aria-label="菜单">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="shelf-hero">
+      <div class="container">
+        <span class="section-tag">MY SHELF</span>
+        <h1 class="section-title">我的书架</h1>
+        <p class="section-sub">最近读过的书，都在这里。点击继续阅读。</p>
+      </div>
+    </section>
+
+    <section class="features" style="padding-top:10px">
+      <div class="container">
+        <div class="shelf-grid" id="shelfGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/novels.js"></script>
+  <script src="js/books.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

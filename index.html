@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>拾卷 · 阅世界 — 小说阅读站</title>
+  <meta name="description" content="拾卷，一个安静的小说阅读站。末世科幻《烬世：灰域觉醒》连载中。拾卷·阅世界。">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%236FAF8B'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='%23FFFDF8' font-family='serif' font-weight='bold'>拾</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 导航 -->
+  <nav id="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="logo"><span class="dot"></span>拾卷<span class="slogan">· 阅世界</span></a>
+      <ul class="nav-links">
+        <li><a href="index.html" data-page="home">书城</a></li>
+        <li><a href="library.html" data-page="library">书架</a></li>
+      </ul>
+      <div class="nav-cta">
+        <a href="library.html" class="btn btn-primary btn-sm">我的书架</a>
+        <button class="nav-burger" aria-label="菜单">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Hero：搜索 -->
+    <section class="hero-center">
+      <div class="hero-center-inner">
+        <div class="hero-center-content">
+          <span class="section-tag">SHIJUAN · READ THE WORLD</span>
+          <h1>拾卷<em>·</em>阅世界</h1>
+          <p>一卷残简，半部山海。在文字里，抵达所有未曾去过的远方。</p>
+          <div class="hero-search">
+            <form class="hero-search-form" id="homeSearchForm" onsubmit="return false;">
+              <span class="hero-search-icon">🔍</span>
+              <input type="text" id="homeSearchInput" placeholder="搜索书名、作者、标签…" autocomplete="off">
+              <button class="hero-search-btn" type="submit">搜索</button>
+            </form>
+          </div>
+          <div class="hero-search-tags">
+            <span class="hs-label">热门：</span>
+            <a class="hs-tag" href="index.html?cat=kh">科幻</a>
+          </div>
+          <div class="hero-note">
+            <span class="pulse"></span>
+            <span>漫剧功能筹备中 · 敬请期待</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 书城：分类 + 搜索 + 排序 + 列表 -->
+    <section class="features">
+      <div class="container">
+        <div class="page-head">
+          <span class="section-tag">BOOK CITY</span>
+          <h2 class="section-title">书城</h2>
+          <p class="section-sub">挑一本，开始你的旅程。</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <input type="text" id="homeSearchInput2" placeholder="搜索书名 / 作者 / 标签…" autocomplete="off">
+            <span class="search-icon">🔍</span>
+          </div>
+          <div class="toolbar-right">
+            <div class="filter-chips" id="homeChips"></div>
+            <select class="sort-select" id="homeSort" aria-label="排序">
+              <option value="default">默认排序</option>
+              <option value="words-desc">字数最多</option>
+              <option value="words-asc">字数最少</option>
+            </select>
+          </div>
+        </div>
+        <div class="result-count" id="homeCount"></div>
+
+        <div class="novel-grid" id="homeNovelGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/novels.js"></script>
+  <script src="js/books.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
