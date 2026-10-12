@@ -416,8 +416,8 @@ section{position:relative}
 }
 .reader-divider .dot{width:5px;height:5px;border-radius:50%;background:var(--green-deep)}
 .reader-content{
-  font-family:var(--font-serif);
-  font-size:17px;line-height:2.05;color:var(--ink);
+  font-family:var(--reader-font,var(--font-serif));
+  font-size:var(--reader-size,17px);line-height:var(--reader-line,2);color:var(--ink);
   letter-spacing:.02em;text-align:justify;
 }
 .reader-content p{margin-bottom:1.2em;text-indent:2em}
@@ -497,7 +497,7 @@ section{position:relative}
 /* 正文文字（主题可覆盖） */
 .reader-content{
   font-size:var(--reader-size,17px);
-  line-height:var(--reader-line,2.05);
+  line-height:var(--reader-line,2);
   color:var(--reader-text,var(--ink));
   letter-spacing:.02em;text-align:justify;
 }
@@ -523,6 +523,19 @@ section{position:relative}
 .rs-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;flex-wrap:wrap}
 .rs-label{font-size:13px;color:var(--ink-soft);flex-shrink:0;min-width:56px}
 .rs-options{display:flex;gap:8px;flex-wrap:wrap}
+/* 字号：A- 数值 A+ */
+.rs-fontsize{display:flex;align-items:center;gap:10px}
+.rs-step{
+  width:38px;height:34px;border-radius:10px;border:1.5px solid var(--line);
+  background:var(--paper);font-size:14px;font-weight:600;cursor:pointer;
+  font-family:var(--font-sans);color:var(--ink-soft);transition:all .2s;
+}
+.rs-step:hover{border-color:var(--green-deep);color:var(--green-deep)}
+.rs-step:active{transform:scale(.94)}
+.rs-value{
+  min-width:36px;text-align:center;font-size:15px;font-weight:600;
+  color:var(--ink);font-family:var(--font-sans);
+}
 .rs-opt{
   padding:7px 16px;border-radius:20px;border:1.5px solid var(--line);
   background:var(--paper);font-size:13px;cursor:pointer;transition:all .2s;
@@ -722,7 +735,7 @@ footer{
   .shelf-card .shelf-progress{font-size:11px;margin-bottom:8px}
   .page{padding:110px 0 50px}
   .reader-wrap{padding:100px 18px 60px}
-  .reader-content{font-size:16.5px;line-height:2}
+  .reader-content{font-size:var(--reader-size,16.5px);line-height:var(--reader-line,2)}
   .reader-nav{flex-wrap:wrap}
   .reader-nav .btn{min-width:0;flex:1}
   .footer-grid{grid-template-columns:1fr}

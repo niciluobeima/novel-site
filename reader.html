@@ -39,20 +39,31 @@
 
       <div class="rs-row">
         <span class="rs-label">字号</span>
-        <div class="rs-options">
-          <button class="rs-opt" data-font="15">小</button>
-          <button class="rs-opt" data-font="17">中</button>
-          <button class="rs-opt" data-font="19">大</button>
-          <button class="rs-opt" data-font="21">特大</button>
+        <div class="rs-fontsize">
+          <button class="rs-step" id="fontSizeMinus" aria-label="减小字号">A-</button>
+          <span class="rs-value" id="fontSizeValue">17</span>
+          <button class="rs-step" id="fontSizePlus" aria-label="增大字号">A+</button>
         </div>
       </div>
 
       <div class="rs-row">
         <span class="rs-label">行距</span>
         <div class="rs-options">
-          <button class="rs-opt" data-line="1.8">紧凑</button>
-          <button class="rs-opt" data-line="2.05">舒适</button>
-          <button class="rs-opt" data-line="2.3">宽松</button>
+          <button class="rs-opt" data-line="1.6">紧凑</button>
+          <button class="rs-opt" data-line="1.8">标准</button>
+          <button class="rs-opt" data-line="2.0">舒适</button>
+          <button class="rs-opt" data-line="2.4">宽松</button>
+          <button class="rs-opt" data-line="2.8">疏朗</button>
+        </div>
+      </div>
+
+      <div class="rs-row">
+        <span class="rs-label">字体</span>
+        <div class="rs-options">
+          <button class="rs-opt" data-fontfam="serif">宋体</button>
+          <button class="rs-opt" data-fontfam="sans">黑体</button>
+          <button class="rs-opt" data-fontfam="kai">楷体</button>
+          <button class="rs-opt" data-fontfam="fangsong">仿宋</button>
         </div>
       </div>
 

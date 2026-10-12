@@ -520,16 +520,27 @@
     renderChapter();
   }
 
-  /* ---------- 沉浸阅读：主题/字号/行距设置（localStorage 持久化） ---------- */
+  /* ---------- 沉浸阅读：主题/字号/行距/字体设置（localStorage 持久化） ---------- */
   const READER_SETTINGS_KEY = "shijuan_reader_settings_v1";
+  // 字号可选档位（A- / A+ 在此数组上步进）
+  const READER_FONT_SIZES = [14, 15, 16, 17, 18, 20, 22, 24, 26, 28];
+  // 字体族映射（优先本机中文字体，回退到 Web 字体）
+  const READER_FONTS = {
+    serif: "'Noto Serif SC','Songti SC',SimSun,serif",
+    sans: "'Inter','PingFang SC','Microsoft YaHei',sans-serif",
+    kai: "'Kaiti SC',KaiTi,'STKaiti','Noto Serif SC',serif",
+    fangsong: "'FangSong','STFangsong','Noto Serif SC',serif"
+  };
+  const READER_DEFAULTS = { theme: "sepia", fontSize: 17, lineHeight: 2.0, fontFamily: "serif" };
+
   function loadReaderSettings() {
     try {
       return Object.assign(
-        { theme: "sepia", fontSize: 17, lineHeight: 2.05 },
+        Object.assign({}, READER_DEFAULTS),
         JSON.parse(localStorage.getItem(READER_SETTINGS_KEY)) || {}
       );
     } catch(e) {
-      return { theme: "sepia", fontSize: 17, lineHeight: 2.05 };
+      return Object.assign({}, READER_DEFAULTS);
     }
   }
   function saveReaderSettings(settings) {
@@ -545,12 +556,15 @@
     body.classList.add("reader-theme-" + (settings.theme === "paper" ? "paper" : settings.theme));
     body.style.setProperty("--reader-size", settings.fontSize + "px");
     body.style.setProperty("--reader-line", settings.lineHeight);
+    body.style.setProperty("--reader-font", READER_FONTS[settings.fontFamily] || READER_FONTS.serif);
     // 同步设置面板 UI（若存在）
-    $$(".rs-opt[data-font]").forEach(el => {
-      el.classList.toggle("active", parseInt(el.dataset.font, 10) === settings.fontSize);
-    });
+    const sizeVal = $("#fontSizeValue");
+    if (sizeVal) sizeVal.textContent = settings.fontSize;
     $$(".rs-opt[data-line]").forEach(el => {
-      el.classList.toggle("active", parseFloat(el.dataset.line) === settings.lineHeight);
+      el.classList.toggle("active", Math.abs(parseFloat(el.dataset.line) - settings.lineHeight) < 0.06);
+    });
+    $$(".rs-opt[data-fontfam]").forEach(el => {
+      el.classList.toggle("active", el.dataset.fontfam === settings.fontFamily);
     });
     $$(".theme-dot").forEach(el => {
       el.classList.toggle("active", el.dataset.theme === settings.theme);
@@ -563,18 +577,36 @@
     if (!panel) return;
     const settings = loadReaderSettings();
 
-    // 字号
-    $$("#readerSettings [data-font]").forEach(el => {
-      el.addEventListener("click", () => {
-        settings.fontSize = parseInt(el.dataset.font, 10);
-        saveReaderSettings(settings);
-        applyReaderSettings();
+    // 字号：A- / A+ 步进（基于档位数组，取最接近档位后前后移动）
+    function stepFontSize(dir) {
+      const cur = settings.fontSize;
+      let idx = 0, best = Infinity;
+      READER_FONT_SIZES.forEach((s, i) => {
+        const d = Math.abs(s - cur);
+        if (d < best) { best = d; idx = i; }
       });
-    });
+      idx = Math.max(0, Math.min(READER_FONT_SIZES.length - 1, idx + dir));
+      settings.fontSize = READER_FONT_SIZES[idx];
+      saveReaderSettings(settings);
+      applyReaderSettings();
+    }
+    const minusBtn = $("#fontSizeMinus");
+    const plusBtn = $("#fontSizePlus");
+    if (minusBtn) minusBtn.addEventListener("click", () => stepFontSize(-1));
+    if (plusBtn) plusBtn.addEventListener("click", () => stepFontSize(1));
+
     // 行距
     $$("#readerSettings [data-line]").forEach(el => {
       el.addEventListener("click", () => {
         settings.lineHeight = parseFloat(el.dataset.line);
+        saveReaderSettings(settings);
+        applyReaderSettings();
+      });
+    });
+    // 字体
+    $$("#readerSettings [data-fontfam]").forEach(el => {
+      el.addEventListener("click", () => {
+        settings.fontFamily = el.dataset.fontfam;
         saveReaderSettings(settings);
         applyReaderSettings();
       });
