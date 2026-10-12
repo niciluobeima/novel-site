@@ -395,6 +395,32 @@ section{position:relative}
 .chapter-item .ch-arrow{color:var(--muted);font-size:13px;transition:transform .2s}
 .chapter-item:hover .ch-arrow{transform:translateX(3px);color:var(--green-deep)}
 
+/* ---------- 章节目录：卷分组 ---------- */
+.chapter-volume{margin-bottom:26px}
+.chapter-vol-head{
+  display:flex;align-items:center;gap:12px;
+  background:linear-gradient(135deg,var(--green-soft),transparent);
+  border:1px solid var(--line);border-radius:12px;
+  padding:12px 16px;margin-bottom:10px;
+}
+.vol-badge{
+  font-family:var(--font-mono);font-size:12px;color:#fff;
+  background:var(--green-deep);border-radius:8px;padding:3px 10px;flex-shrink:0;
+}
+.vol-name{font-size:15px;font-weight:600;flex:1;letter-spacing:.02em}
+.vol-count{font-size:12px;color:var(--muted);flex-shrink:0}
+.chapter-vol-list{display:grid;gap:8px}
+
+/* ---------- 详情页：分卷信息 ---------- */
+.detail-volumes{margin:16px 0 8px}
+.detail-vol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.detail-vol-grid .detail-meta{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;
+}
+.detail-vol-grid .dk{font-size:12px;color:var(--muted)}
+.detail-vol-grid .dv{font-size:13px;font-weight:600;color:var(--green-deep)}
+
 /* ---------- 阅读页 ---------- */
 .reader-wrap{max-width:760px;margin:0 auto;padding:110px 24px 80px}
 .reader-head{text-align:center;margin-bottom:36px}

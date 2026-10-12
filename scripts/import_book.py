@@ -22,7 +22,8 @@
     单个 md：    python scripts/import_book.py "E:\\小说\\第1章.md" --name 我的书
     平铺目录：   python scripts/import_book.py "E:\\小说\\我的书md版"
     分卷目录：   python scripts/import_book.py "E:\\烬世-灰域觉醒\\长篇版" --prefix jinshi
-    （分卷模式每卷生成一本书：jinshi-v1、jinshi-v2……书名=《烬世：灰域觉醒·第一卷-灰籍》）
+    （分卷模式每卷生成一本书：jinshi-v1、jinshi-v2……书名=《烬世：灰域觉醒·第一卷-灰籍》；
+      如需合并为一本含多卷的书，参照 js/books.js 中 window.BOOKS["jinshi"] 的 volumes 结构手工合并）
 
 说明：
     - 自动尝试 utf-8 / gbk / big5 编码

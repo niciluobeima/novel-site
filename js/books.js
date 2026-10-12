@@ -16076,4 +16076,41 @@ window.BOOKS["jinshi-v4"] = {
       }
   ]
 };
+
+/* =====================================================
+   合并单本《烬世：灰域觉醒》
+   将五卷合并为一本书，内部按 volumes 分卷。
+   每个 volume 直接引用对应卷的 chapters 数据（零拷贝）。
+   slug：jinshi
+   ===================================================== */
+window.BOOKS["jinshi"] = {
+  title: "烬世：灰域觉醒",
+  volumes: [
+    { name: "第一卷·灰籍",   chapters: window.BOOKS["jinshi-v1"].chapters },
+    { name: "第二卷·烬城",   chapters: window.BOOKS["jinshi-v2"].chapters },
+    { name: "第三卷·灰潮起源", chapters: window.BOOKS["jinshi-v3"].chapters },
+    { name: "第四卷·禁忌之战", chapters: window.BOOKS["jinshi-v4"].chapters },
+    { name: "第五卷·星海之门", chapters: window.BOOKS["jinshi-v5"].chapters }
+  ]
+};
+
+/* 工具函数：展平合并书的所有章节（带卷信息） */
+window.getFlatChapters = function(slug) {
+  const book = window.BOOKS && window.BOOKS[slug];
+  if (!book) return [];
+  if (book.volumes && book.volumes.length) {
+    const flat = [];
+    book.volumes.forEach((vol, vi) => {
+      (vol.chapters || []).forEach((ch, ci) => {
+        flat.push({ volumeIndex: vi, volumeName: vol.name, chapterIndexInVolume: ci, title: ch.title, content: ch.content });
+      });
+    });
+    return flat;
+  }
+  // 兼容旧结构（扁平 chapters）
+  return book.chapters.map((ch, ci) => ({ volumeIndex: 0, volumeName: book.title || "", chapterIndexInVolume: ci, title: ch.title, content: ch.content }));
+};
+window.getBookTotalChapters = function(slug) {
+  return window.getFlatChapters(slug).length;
+};
 })();

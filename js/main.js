@@ -27,14 +27,15 @@
       const items = this.get();
       const book = window.BOOKS && window.BOOKS[slug];
       const novel = window.findNovel && window.findNovel(slug);
-      const total = book ? book.chapters.length : 0;
+      const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
+      const total = flat.length;
       const existing = items.find(i => i.slug === slug);
       const entry = {
         slug: slug,
         name: novel ? novel.name : slug,
         coverClass: novel ? novel.coverClass : "c1",
         chapterIndex: chapterIndex,
-        chapterTitle: book && book.chapters[chapterIndex] ? book.chapters[chapterIndex].title : "",
+        chapterTitle: flat[chapterIndex] ? flat[chapterIndex].title : "",
         total: total,
         updatedAt: Date.now()
       };
@@ -339,12 +340,19 @@
       return;
     }
     const book = window.BOOKS && window.BOOKS[slug];
-    const chapterCount = book ? book.chapters.length : (novel.chapters || 0);
-    const latest = novel.latest || (book && book.chapters.length ? book.chapters[book.chapters.length - 1].title : "");
+    const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
+    const chapterCount = flat.length || (novel.chapters || 0);
+    const latest = novel.latest || (flat.length ? flat[flat.length - 1].title : "");
 
     document.title = novel.name + " · 拾卷";
     document.querySelector('meta[name="description"]') &&
       (document.querySelector('meta[name="description"]').content = novel.tagline);
+
+    // 卷信息
+    const volumes = (book && book.volumes) || [];
+    const volInfo = volumes.length ? volumes.map((v, i) =>
+      `<div class="detail-meta"><span class="dk">${v.name}</span><span class="dv">${(v.chapters || []).length} 章</span></div>`
+    ).join("") : "";
 
     wrap.innerHTML = `
       <div class="breadcrumb"><a href="index.html">书城</a><span class="sep">/</span><span class="current">${novel.name}</span></div>
@@ -367,6 +375,7 @@
             <div class="detail-meta"><span class="dk">章节</span><span class="dv">${chapterCount} 章</span></div>
             <div class="detail-meta"><span class="dk">作者</span><span class="dv">${novel.author}</span></div>
           </div>
+          ${volInfo ? `<div class="detail-volumes"><div class="dk" style="font-size:12px;color:var(--muted);margin-bottom:8px">本书分卷</div><div class="detail-vol-grid">${volInfo}</div></div>` : ''}
           <div class="detail-actions">
             <a href="reader.html?slug=${novel.slug}&ch=0" class="btn btn-primary">开始阅读</a>
             <a href="chapters.html?slug=${novel.slug}" class="btn btn-ghost">查看目录</a>
@@ -407,24 +416,51 @@
     document.title = novel.name + " · 章节目录 · 拾卷";
 
     const progress = window.GHShelf.getProgress(slug);
-    let list = book.chapters.map((c, i) => ({ index: i, title: c.title }));
+    // 目录数据：若有卷结构，则按卷分组
+    const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
+    // 全局章节索引映射（用于跨卷跳转）
+    const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
     let reversed = false;
 
     function renderList() {
-      const arr = reversed ? list.slice().reverse() : list;
-      const items = arr.map(c => {
-        const isLast = progress && progress.chapterIndex === c.index;
+      // 按卷分组渲染
+      const sections = volumes.map((vol, vi) => {
+        const chapters = vol.chapters || [];
+        if (!chapters.length) return "";
+        const items = (reversed ? chapters.slice().reverse() : chapters).map((c, ci) => {
+          // 卷内展示序号（正向：ci；反向：从卷尾推算）
+          const offset = reversed ? (chapters.length - 1 - ci) : ci;
+          // 计算全局索引
+          let globalIndex = -1;
+          if (flat.length) {
+            // 找到该卷起始全局索引
+            let start = 0;
+            for (let i = 0; i < vi; i++) start += (volumes[i].chapters || []).length;
+            globalIndex = start + offset;
+          }
+          const isLast = progress && progress.chapterIndex === globalIndex;
+          return `
+            <a href="reader.html?slug=${slug}&ch=${globalIndex}" class="chapter-item">
+              <span class="ch-index">第 ${offset + 1} 章</span>
+              <span class="ch-name">${c.title}</span>
+              ${isLast ? '<span class="tag green">读到</span>' : ''}
+              <span class="ch-arrow">→</span>
+            </a>`;
+        }).join("");
         return `
-          <a href="reader.html?slug=${slug}&ch=${c.index}" class="chapter-item">
-            <span class="ch-index">第 ${c.index + 1} 章</span>
-            <span class="ch-name">${c.title}</span>
-            ${isLast ? '<span class="tag green">读到</span>' : ''}
-            <span class="ch-arrow">→</span>
-          </a>`;
+          <div class="chapter-volume">
+            <div class="chapter-vol-head">
+              <span class="vol-badge">卷 ${vi + 1}</span>
+              <span class="vol-name">${vol.name}</span>
+              <span class="vol-count">${chapters.length} 章</span>
+            </div>
+            <div class="chapter-vol-list">${items}</div>
+          </div>`;
       }).join("");
+
       const countBox = $("#chapterCount");
-      if (countBox) countBox.textContent = `共 ${book.chapters.length} 章`;
-      $("#chapterList").innerHTML = items;
+      if (countBox) countBox.textContent = `共 ${flat.length || book.chapters.length} 章 · ${volumes.length} 卷`;
+      $("#chapterList").innerHTML = sections;
     }
 
     wrap.innerHTML = `
@@ -461,15 +497,17 @@
     const chParam = parseInt(params.get("ch"), 10);
     const novel = slug ? window.findNovel(slug) : null;
     const book = window.BOOKS && window.BOOKS[slug];
-    if (!novel || !book || !book.chapters.length) {
+    const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
+    if (!novel || !book || !flat.length) {
       wrap.innerHTML = `<div class="empty"><div class="e-icon">📕</div><p>未找到该章节。</p><a href="index.html" class="btn btn-primary">返回书城</a></div>`;
       return;
     }
 
-    let current = Math.max(0, Math.min(isNaN(chParam) ? 0 : chParam, book.chapters.length - 1));
+    const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
+    let current = Math.max(0, Math.min(isNaN(chParam) ? 0 : chParam, flat.length - 1));
 
     function renderChapter() {
-      const ch = book.chapters[current];
+      const ch = flat[current];
       document.title = novel.name + " · " + ch.title + " · 拾卷";
       // 记录阅读进度
       window.GHShelf.record(slug, current);
@@ -485,20 +523,31 @@
 
       const contentHtml = (ch.content || []).map(p => `<p>${p}</p>`).join("");
       const prevDisabled = current <= 0 ? "disabled" : "";
-      const nextDisabled = current >= book.chapters.length - 1 ? "disabled" : "";
+      const nextDisabled = current >= flat.length - 1 ? "disabled" : "";
+
+      // 章节下拉框：按卷分组
+      const selectOptions = volumes.map((vol, vi) => {
+        const opts = (vol.chapters || []).map((c, ci) => {
+          let gIndex = 0;
+          for (let i = 0; i < vi; i++) gIndex += (volumes[i].chapters || []).length;
+          gIndex += ci;
+          return `<option value="${gIndex}" ${gIndex === current ? 'selected' : ''}>${c.title}</option>`;
+        }).join("");
+        return `<optgroup label="${vol.name}">${opts}</optgroup>`;
+      }).join("");
 
       wrap.innerHTML = `
         <div class="reader-head">
           <a class="book-link" href="novel.html?slug=${slug}">《${novel.name}》</a>
           <h1 class="reader-title">${ch.title}</h1>
-          <div class="reader-index">第 ${current + 1} 章 · 共 ${book.chapters.length} 章</div>
+          <div class="reader-index">${ch.volumeName ? ch.volumeName + " · " : ""}第 ${current + 1} 章 · 共 ${flat.length} 章</div>
         </div>
         <div class="reader-divider"><span class="dot"></span><span>拾卷 · 阅世界</span><span class="dot"></span></div>
         <div class="reader-content">${contentHtml}</div>
         <div class="reader-nav">
           <button class="btn btn-ghost" id="prevCh" ${prevDisabled}>← 上一章</button>
           <select class="reader-chapter-select" id="chapterSelect" aria-label="选择章节">
-            ${book.chapters.map((c, i) => `<option value="${i}" ${i === current ? 'selected' : ''}>第 ${i + 1} 章 ${c.title}</option>`).join("")}
+            ${selectOptions}
           </select>
           <button class="btn btn-primary" id="nextCh" ${nextDisabled}>下一章 →</button>
         </div>
@@ -508,7 +557,7 @@
         if (current > 0) { current--; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
       });
       $("#nextCh").addEventListener("click", () => {
-        if (current < book.chapters.length - 1) { current++; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+        if (current < flat.length - 1) { current++; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
       });
       $("#chapterSelect").addEventListener("change", e => {
         current = parseInt(e.target.value, 10);

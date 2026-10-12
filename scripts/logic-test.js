@@ -1,7 +1,7 @@
 /* 拾卷 · jsdom 逻辑验证
    在 Node 中用 jsdom 模拟浏览器 DOM，验证 main.js 的渲染逻辑。
    不依赖真实浏览器网络，直接加载数据文件 + 页面模板。
-   当前数据源：仅《烬世：灰域觉醒》（slug: jinshi-v1，14 章）。
+   当前数据源：《烬世：灰域觉醒》（slug: jinshi，五卷合并，461 章）。
 */
 const fs = require("fs");
 const path = require("path");
@@ -19,10 +19,10 @@ const novelsJs = fs.readFileSync(path.join(ROOT, "js/novels.js"), "utf8");
 const booksJs = fs.readFileSync(path.join(ROOT, "js/books.js"), "utf8");
 const mainJs = fs.readFileSync(path.join(ROOT, "js/main.js"), "utf8");
 
-const SLUG = "jinshi-v1";
-const SLUG2 = "jinshi-v2";
+const SLUG = "jinshi";
 const BOOK_NAME = "烬世：灰域觉醒";
-const TOTAL_CHAPTERS = 80;
+const TOTAL_CHAPTERS = 461;
+const VOLUME_COUNT = 5;
 
 function makeDom(html, url) {
   const dom = new JSDOM(html, {
@@ -46,7 +46,6 @@ function makeDom(html, url) {
 (async () => {
   // ---------- 首页 ----------
   const homeHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  // 移除 script src 防止重复加载
   const cleanHome = homeHtml.replace(/<script src="[^"]*"><\/script>/g, "");
   const home = makeDom(cleanHome);
   await new Promise(r => setTimeout(r, 300)); // 等 DOMContentLoaded 执行
@@ -58,13 +57,13 @@ function makeDom(html, url) {
   const expectCats = Object.keys(home.window.CATEGORIES).length;
   check("首页分类 chips", chips === expectCats, `共 ${chips} 个分类（期望 ${expectCats}）`);
 
-  // 分类筛选：点击科幻（当前 5 本书均属科幻，期望 5 本）
+  // 分类筛选：点击科幻（当前 1 本书属科幻，期望 1 本）
   const khChip = home.window.document.querySelector(".chip[data-cat='kh']");
   if (khChip) {
     khChip.dispatchEvent(new home.window.Event("click", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const afterClick = home.window.document.querySelectorAll(".novel-card").length;
-    check("分类筛选「科幻」", afterClick === 5, `过滤后 ${afterClick} 本`);
+    check("分类筛选「科幻」", afterClick === 1, `过滤后 ${afterClick} 本`);
   }
 
   // 搜索（先重置分类为全部）
@@ -79,7 +78,7 @@ function makeDom(html, url) {
     input.dispatchEvent(new home.window.Event("input", { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     const searchCount = home.window.document.querySelectorAll(".novel-card").length;
-    check("搜索「烬世」", searchCount === 5, `搜到 ${searchCount} 本`);
+    check("搜索「烬世」", searchCount === 1, `搜到 ${searchCount} 本`);
   }
   home.window.close();
 
@@ -91,17 +90,11 @@ function makeDom(html, url) {
   check("详情页渲染书名", dTitle.includes(BOOK_NAME), dTitle);
   const dActions = detail.window.document.querySelectorAll(".detail-actions .btn").length;
   check("详情页操作按钮", dActions >= 2, `${dActions} 个`);
+  const dChapters = detail.window.document.querySelectorAll(".detail-meta .dv")[2]?.textContent || "";
+  check("详情页章节数显示", dChapters.includes(String(TOTAL_CHAPTERS)), `${dChapters}（期望 ${TOTAL_CHAPTERS}）`);
+  const dVolumes = detail.window.document.querySelectorAll(".detail-vol-grid .detail-meta").length;
+  check("详情页分卷信息", dVolumes === VOLUME_COUNT, `${dVolumes} 卷`);
   detail.window.close();
-
-  // ---------- 第二卷详情页 ----------
-  const detail2 = makeDom(detailHtml, `http://localhost/novel.html?slug=${SLUG2}`);
-  await new Promise(r => setTimeout(r, 300));
-  const d2Title = detail2.window.document.querySelector(".detail-info h1")?.textContent || "";
-  check("第二卷详情页渲染", d2Title.includes("烬世"), d2Title);
-  const expectV2 = home.window.findNovel(SLUG2).chapters;
-  const d2Chapters = detail2.window.document.querySelectorAll(".detail-meta .dv")[2]?.textContent || "";
-  check("第二卷章节数显示", d2Chapters.includes(String(expectV2)), `${d2Chapters}（期望 ${expectV2}）`);
-  detail2.window.close();
 
   // ---------- 章节目录页 ----------
   const chHtml = fs.readFileSync(path.join(ROOT, "chapters.html"), "utf8").replace(/<script src="[^"]*"><\/script>/g, "");
@@ -109,9 +102,13 @@ function makeDom(html, url) {
   await new Promise(r => setTimeout(r, 300));
   const chItems = chapters.window.document.querySelectorAll(".chapter-item").length;
   check("章节目录渲染", chItems === TOTAL_CHAPTERS, `共 ${chItems} 章`);
+  const volHeads = chapters.window.document.querySelectorAll(".chapter-vol-head").length;
+  check("目录按卷分组", volHeads === VOLUME_COUNT, `${volHeads} 个卷分组`);
+  const countText = chapters.window.document.querySelector("#chapterCount")?.textContent || "";
+  check("目录总数显示", countText.includes(String(TOTAL_CHAPTERS)), countText);
   chapters.window.close();
 
-  // ---------- 阅读页 ----------
+  // ---------- 阅读页（第一卷开头） ----------
   const readerHtml = fs.readFileSync(path.join(ROOT, "reader.html"), "utf8").replace(/<script src="[^"]*"><\/script>/g, "");
   const reader = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=0`);
   await new Promise(r => setTimeout(r, 300));
@@ -132,7 +129,34 @@ function makeDom(html, url) {
     const nextTitle = reader.window.document.querySelector(".reader-title")?.textContent || "";
     check("下一章切换", nextTitle.includes("第002章"), nextTitle);
   }
+
+  // 章节下拉框按卷分组
+  const optgroups = reader.window.document.querySelectorAll("#chapterSelect optgroup").length;
+  check("阅读页下拉按卷分组", optgroups === VOLUME_COUNT, `${optgroups} 个 optgroup`);
   reader.window.close();
+
+  // ---------- 阅读页：跨卷边界（第80章→第81章，即卷一末→卷二首） ----------
+  const readerBoundary = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=79`);
+  await new Promise(r => setTimeout(r, 300));
+  const bTitle = readerBoundary.window.document.querySelector(".reader-title")?.textContent || "";
+  check("跨卷边界·卷一末章", bTitle.includes("第080章"), bTitle);
+  const bNext = readerBoundary.window.document.querySelector("#nextCh");
+  if (bNext) {
+    bNext.dispatchEvent(new readerBoundary.window.Event("click", { bubbles: true }));
+    await new Promise(r => setTimeout(r, 50));
+    const bNextTitle = readerBoundary.window.document.querySelector(".reader-title")?.textContent || "";
+    check("跨卷边界·跳入卷二", bNextTitle.includes("第001章") && !bNextTitle.includes("第081章"), bNextTitle + "（期望第二卷第001章）");
+  }
+  readerBoundary.window.close();
+
+  // ---------- 阅读页：第五卷大结局（第461章） ----------
+  const readerEnd = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=${TOTAL_CHAPTERS - 1}`);
+  await new Promise(r => setTimeout(r, 300));
+  const endTitle = readerEnd.window.document.querySelector(".reader-title")?.textContent || "";
+  check("阅读页大结局", endTitle.includes("第200章"), endTitle);
+  const endNext = readerEnd.window.document.querySelector("#nextCh");
+  if (endNext) check("大结局无下一章", endNext.hasAttribute("disabled"), "");
+  readerEnd.window.close();
 
   // 书架页需要预置进度数据
   const shelfHtml = fs.readFileSync(path.join(ROOT, "library.html"), "utf8").replace(/<script src="[^"]*"><\/script>/g, "");

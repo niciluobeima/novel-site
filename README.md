@@ -19,7 +19,7 @@ novel-site/
 │   └── style.css       # 全站样式（暖白纸张风）
 ├── js/
 │   ├── novels.js       # 小说元数据（书名/作者/分类/简介/封面配色/标签）
-│   ├── books.js        # 章节数据（window.BOOKS[slug] = { title, chapters }）
+│   ├── books.js        # 章节数据（window.BOOKS[slug] = { title, volumes: [{ name, chapters }] }）
 │   └── main.js         # 全站公共脚本（渲染/搜索/分类/进度/阅读设置/导航）
 ├── scripts/
 │   ├── import_book.py  # ★ 统一导入脚本（txt / md / 目录，增量更新）
@@ -36,7 +36,7 @@ novel-site/
 
 ### 方式一：直接编辑数据文件（最简单）
 - 新增/修改书籍：编辑 `js/novels.js` 的 `window.NOVELS` 数组。
-- 新增/修改章节：编辑 `js/books.js`，按 `window.BOOKS["slug"] = { title, chapters: [{ title, content }] }` 添加。
+- 新增/修改章节：编辑 `js/books.js`，按 `window.BOOKS["slug"] = { title, volumes: [{ name, chapters: [{ title, content }] }] }` 添加（单卷书也可用旧扁平结构 `{ title, chapters }`）。
 - 保存后刷新页面即可看到。
 
 ### 方式二：一键导入脚本（推荐，适合任何小说）
@@ -52,12 +52,14 @@ python scripts/import_book.py "E:\第1章.md" --name 书名
 # 3) 目录（每文件一章的 md，合并为一本书）
 python scripts/import_book.py "E:\小说目录"
 
-# 4) 分卷目录（烬世模式：子目录=卷，卷内每章一个 md）→ 每卷一本书
+# 4) 分卷目录（烬世模式：子目录=卷，卷内每章一个 md）→ 每卷一本书（自动以 --prefix 生成 v1/v2/v3…）
 python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版" --prefix jinshi
 ```
 
+> **合并为一本书**：分卷导入得到多本书后，如需合并为「一本含多卷」的书，在 `js/books.js` 末尾手工添加合并卷结构（参考现有 `window.BOOKS["jinshi"]` 的 volumes 写法），并在 `js/novels.js` 中只保留一本、删除各分卷条目即可。
+
 可选参数：
-- `--slug`：URL 标识（英文/拼音），如 `jinshi-v1`（不填则自动从文件名生成）
+- `--slug`：URL 标识（英文/拼音），如 `jinshi`（不填则自动从文件名生成）
 - `--name`：书名 ｜ `--author`：作者 ｜ `--category`：分类 ｜ `--status`：连载/完结
 - `--tagline`：一句话简介 ｜ `--desc`：完整简介 ｜ `--prefix`：分卷目录的 slug 前缀
 

@@ -12,6 +12,8 @@ const { chromium } = require("playwright-core");
 const path = require("path");
 
 const BASE = "http://127.0.0.1:8765";
+const SLUG = "jinshi";
+const TOTAL_CHAPTERS = 461;
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const results = [];
 let browser, page;
@@ -32,7 +34,7 @@ function check(name, ok, extra) {
   // 1. 首页
   await page.goto(BASE + "/index.html", { waitUntil: "networkidle" });
   const cardCount = await page.locator(".novel-card").count();
-  check("首页渲染小说卡片", cardCount === 2, `共 ${cardCount} 本`);
+  check("首页渲染小说卡片", cardCount === 1, `共 ${cardCount} 本`);
 
   const heroTitle = await page.locator(".hero-center h1").textContent();
   check("首页品牌标题", heroTitle.includes("拾卷"), heroTitle);
@@ -41,7 +43,7 @@ function check(name, ok, extra) {
   await page.click(".chip[data-cat='kh']");
   await page.waitForTimeout(300);
   const khCount = await page.locator(".novel-card").count();
-  check("分类筛选「科幻」", khCount === 2, `过滤后 ${khCount} 本`);
+  check("分类筛选「科幻」", khCount === 1, `过滤后 ${khCount} 本`);
   await page.click(".chip[data-cat='all']");
   await page.waitForTimeout(300);
 
@@ -51,22 +53,24 @@ function check(name, ok, extra) {
   await page.waitForTimeout(400);
   const searchCount = await page.locator(".novel-card").count();
   const searchName = await page.locator(".novel-card .nc-name").first().textContent();
-  check("搜索「烬世」", searchCount === 2 && searchName.includes("烬世"), searchName);
+  check("搜索「烬世」", searchCount === 1 && searchName.includes("烬世"), searchName);
 
   // 4. 书籍详情
-  await page.goto(BASE + "/novel.html?slug=jinshi-v1", { waitUntil: "networkidle" });
+  await page.goto(BASE + "/novel.html?slug=" + SLUG, { waitUntil: "networkidle" });
   const detailTitle = await page.locator(".detail-info h1").textContent();
   check("详情页书名", detailTitle.includes("烬世：灰域觉醒"), detailTitle);
   const startBtn = await page.locator("a.btn-primary:has-text('开始阅读')").first().count();
   check("详情页开始阅读按钮", startBtn > 0);
 
   // 5. 章节目录
-  await page.goto(BASE + "/chapters.html?slug=jinshi-v1", { waitUntil: "networkidle" });
+  await page.goto(BASE + "/chapters.html?slug=" + SLUG, { waitUntil: "networkidle" });
   const chapterItems = await page.locator(".chapter-item").count();
-  check("章节目录渲染", chapterItems === 80, `共 ${chapterItems} 章`);
+  check("章节目录渲染", chapterItems === TOTAL_CHAPTERS, `共 ${chapterItems} 章`);
+  const volHeads = await page.locator(".chapter-vol-head").count();
+  check("目录按卷分组", volHeads === 5, `${volHeads} 个卷分组`);
 
   // 6. 阅读页
-  await page.goto(BASE + "/reader.html?slug=jinshi-v1&ch=0", { waitUntil: "networkidle" });
+  await page.goto(BASE + "/reader.html?slug=" + SLUG + "&ch=0", { waitUntil: "networkidle" });
   const readerTitle = await page.locator(".reader-title").textContent();
   check("阅读页章节标题", readerTitle.includes("第001章"), readerTitle);
   const contentParas = await page.locator(".reader-content p").count();
@@ -74,7 +78,7 @@ function check(name, ok, extra) {
 
   // 进度记忆
   const shelfData = await page.evaluate(() => localStorage.getItem("shijuan_shelf_v1"));
-  check("阅读进度写入 localStorage", shelfData && shelfData.includes("jinshi-v1"));
+  check("阅读进度写入 localStorage", shelfData && shelfData.includes(SLUG));
 
   // 下一章
   const nextBtn = page.locator("#nextCh");

@@ -11,7 +11,7 @@ const readerHtml = fs.readFileSync(path.join(ROOT, "reader.html"), "utf8")
   .replace(/<script src="[^"]*"><\/script>/g, "");
 
 const dom = new JSDOM(readerHtml, {
-  url: "http://localhost/reader.html?slug=jinshi-v1&ch=0",
+  url: "http://localhost/reader.html?slug=jinshi&ch=0",
   runScripts: "outside-only",
   pretendToBeVisual: true,
   beforeParse(window) {
