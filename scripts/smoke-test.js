@@ -26,6 +26,8 @@ const novelsJs = fs.readFileSync(path.join(ROOT, "js/novels.js"), "utf8");
 const booksJs = fs.readFileSync(path.join(ROOT, "js/books.js"), "utf8");
 const mainJs = fs.readFileSync(path.join(ROOT, "js/main.js"), "utf8");
 const cssText = fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8");
+// 手机端媒体查询片段（jsdom 不做真实布局计算，故手机端规则用文本断言校验）
+const mobileCss = cssText.slice(cssText.indexOf("@media (max-width:720px)"));
 
 // 直接从 js/books.js 解析目录索引，用于交叉校验渲染结果
 function loadBooks() {
@@ -161,6 +163,7 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   searchInput.dispatchEvent(new home.window.Event("input", { bubbles: true }));
   await wait(300);
   check("清空搜索恢复全部", qa(home, ".novel-card").length === expectBooks, `${qa(home, ".novel-card").length} 本`);
+  check("书城等页面仍有页脚", !!q(home, "#siteFooter"));
   home.window.close();
 
   /* ================= 2. 详情页 ================= */
@@ -206,6 +209,9 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   check("阅读页无进度条元素", !q(reader, "#readerProgressFill") && !q(reader, ".reader-progress-bar"));
   check("阅读进度写入 localStorage", (reader.window.localStorage.getItem("shijuan_shelf_v1") || "").indexOf(SLUG) !== -1);
   check("全屏按钮存在", !!q(reader, "#readerFullBtn"));
+  check("阅读页无页脚（不干扰自动下一章）", !q(reader, "#siteFooter"));
+  check("阅读页底部有空白缓冲", !!q(reader, ".reader-bottom-buffer"));
+  check("开启自动下一章时缓冲 = 40vh", (reader.window.document.body.style.getPropertyValue("--reader-buffer") || "").trim() === "40vh", reader.window.document.body.style.getPropertyValue("--reader-buffer"));
 
   // 目录抽屉
   const catBtn = q(reader, "#readerCatalogBtn");
@@ -220,7 +226,19 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
     check("目录抽屉可关闭", q(reader, "#readerCatalog")?.classList.contains("open") === false);
   }
   check("章节下拉按卷分组", qa(reader, "#chapterSelect optgroup").length === VOLUME_COUNT, `${qa(reader, "#chapterSelect optgroup").length} 个`);
-  check("读到底开关默认开启", !!q(reader, ".rs-opt[data-autonext='on']")?.classList.contains("active"));
+  check("自动下一章开关默认开启", !!q(reader, "#autoNextSwitch.rs-switch.on") && q(reader, "#autoNextSwitch").getAttribute("aria-checked") === "true");
+  // 点击开关：应关掉、写入 localStorage，并把章末缓冲压到最小
+  click(reader, q(reader, "#autoNextSwitch"));
+  await wait(80);
+  const sw = q(reader, "#autoNextSwitch");
+  const savedSettings = JSON.parse(reader.window.localStorage.getItem("shijuan_reader_settings_v1") || "{}");
+  check("开关可关闭（视觉/无障碍状态同步）", !sw.classList.contains("on") && sw.getAttribute("aria-checked") === "false" && sw.dataset.autonext === "off", `class=${sw.className} aria=${sw.getAttribute("aria-checked")}`);
+  check("开关状态已持久化", savedSettings.autoNext === false, JSON.stringify(savedSettings));
+  check("关闭后章末缓冲随之压到 24px", (reader.window.document.body.style.getPropertyValue("--reader-buffer") || "").trim() === "24px", reader.window.document.body.style.getPropertyValue("--reader-buffer"));
+  // 再点一次应恢复
+  click(reader, sw);
+  await wait(80);
+  check("开关可再次开启", q(reader, "#autoNextSwitch").classList.contains("on") && JSON.parse(reader.window.localStorage.getItem("shijuan_reader_settings_v1")).autoNext === true);
   reader.window.close();
 
   // 第二章：必须能正常看到内容（用户曾反馈"只有第一章"）
@@ -267,7 +285,16 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   const endNext = q(readerEnd, "#nextCh");
   check("末章无下一章", !endNext || endNext.hasAttribute("disabled"));
   check("末章无进度条", !q(readerEnd, "#readerProgressFill"));
+  check("末章收起空白缓冲", q(readerEnd, ".reader-bottom-buffer")?.style.display === "none", q(readerEnd, ".reader-bottom-buffer")?.style.display);
   readerEnd.window.close();
+
+  // 「停在本章」时缓冲压到最小（不留大片空白）
+  const readerOff = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=0`, {
+    seed: { shijuan_reader_settings_v1: JSON.stringify({ theme: "sepia", fontSize: 17, lineHeight: 2, fontFamily: "serif", autoNext: false }) }
+  });
+  await wait(400);
+  check("关闭自动下一章时缓冲压到 24px", (readerOff.window.document.body.style.getPropertyValue("--reader-buffer") || "").trim() === "24px", readerOff.window.document.body.style.getPropertyValue("--reader-buffer"));
+  readerOff.window.close();
 
   /* ================= 5. 书架 ================= */
   console.log("\n【5】书架");
@@ -292,7 +319,11 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   check("CSS 无残留进度条样式", !/reader-progress(-bar|-fill)?\s*\{/.test(cssText));
   check("CSS 含系统字体栈", /system-ui|-apple-system|PingFang|Microsoft YaHei/i.test(cssText));
   check("手机端书城 3 列网格", /\.novel-grid\s*\{\s*grid-template-columns\s*:\s*repeat\(3\s*,\s*1fr\)/.test(cssText));
+  check("手机端书架 3 列网格", /\.shelf-grid\s*\{\s*grid-template-columns\s*:\s*repeat\(3\s*,\s*1fr\)/.test(mobileCss));
+  check("手机端书架标题区已收紧", /\.shelf-hero\s*\{\s*padding:\s*84px\s+0/.test(mobileCss) && /\.shelf-hero\s+\.section-sub\s*\{\s*display:\s*none/.test(mobileCss) && /\.shelf-hero\s+\.section-tag\s*\{\s*display:\s*none/.test(mobileCss));
+  check("手机端书架卡片紧凑（方形封面/去重复书名）", /\.shelf-card\s+\.shelf-cover\s*\{\s*aspect-ratio:\s*1\/1/.test(mobileCss) && /\.shelf-card\s+\.shelf-name\s*\{\s*display:\s*none/.test(mobileCss));
   check("正文尺寸走 CSS 变量（手机端不再硬编码）", /\.reader-content[\s\S]{0,400}?var\(--reader-size[,)]/.test(cssText));
+  check("章末缓冲样式存在且可调", /\.reader-bottom-buffer\{[^}]*height:\s*var\(--reader-buffer/.test(cssText));
 
   /* ================= 7. 分片清单与索引瘦身 ================= */
   console.log("\n【7】分片清单与索引瘦身");

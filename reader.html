@@ -30,6 +30,10 @@
       <div class="reader-wrap" id="readerWrap"></div>
     </main>
 
+    <!-- 章末空白缓冲：让「读到底自动下一章」需要一次蓄意的下滑，
+         避免滑到正文末尾（页面也到底）就立刻翻页。高度由 --reader-buffer 控制。 -->
+    <div class="reader-bottom-buffer" aria-hidden="true"></div>
+
     <!-- 阅读设置面板 -->
     <div class="reader-settings" id="readerSettings">
       <button class="rs-close" id="readerSettingsClose" aria-label="关闭">✕</button>
@@ -65,12 +69,15 @@
         </div>
       </div>
 
-      <div class="rs-row">
-        <span class="rs-label">读到底</span>
-        <div class="rs-options">
-          <button class="rs-opt" data-autonext="on">自动下一章</button>
-          <button class="rs-opt" data-autonext="off">停在本章</button>
+      <div class="rs-row rs-row-switch">
+        <div class="rs-switch-label">
+          <span class="rs-label">自动下一章</span>
+          <span class="rs-hint">读到底部后自动进入下一章</span>
         </div>
+        <button class="rs-switch on" id="autoNextSwitch" role="switch" aria-checked="true"
+                data-autonext="on" aria-label="自动下一章">
+          <span class="rs-switch-knob"></span>
+        </button>
       </div>
 
       <div class="rs-row">

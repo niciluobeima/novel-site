@@ -224,8 +224,8 @@ function makeDom(html, url) {
   check("点屏右侧翻下一章", afterTitle !== beforeTitle && afterTitle.length > 0, `${beforeTitle} → ${afterTitle}`);
 
   // 设置面板：自动下一章开关默认高亮
-  const autoOn = reader.window.document.querySelector(".rs-opt[data-autonext='on']");
-  check("读到底开关默认高亮", !!autoOn && autoOn.classList.contains("active"));
+  const autoOn = reader.window.document.querySelector("#autoNextSwitch");
+  check("自动下一章开关默认开启", !!autoOn && autoOn.classList.contains("on") && autoOn.getAttribute("aria-checked") === "true");
 
   // 全屏按钮存在
   check("全屏按钮存在", !!reader.window.document.querySelector("#readerFullBtn"));

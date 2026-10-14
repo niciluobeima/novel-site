@@ -174,6 +174,10 @@
 
   /* ---------- 页脚注入（统一多页页脚） ---------- */
   function injectFooter() {
+    // 阅读页不注入页脚：
+    // 「读到底自动下一章」依赖用户滑到页面最底部，页脚会挤占下滑距离并打断沉浸阅读，
+    // 因此阅读页底部改用纯空白缓冲 .reader-bottom-buffer（见 reader.html / style.css）。
+    if ($("#readerPage")) return;
     if (document.getElementById("siteFooter")) return;
     const footer = document.createElement("footer");
     footer.id = "siteFooter";
@@ -695,6 +699,9 @@
       if (token !== loadToken || myIndex !== current) return;
       const bodyEl = $("#readerBody");
       if (bodyEl) bodyEl.innerHTML = (paras || []).map(p => `<p>${p}</p>`).join("");
+      // 末章没有再下一章，空白缓冲已无意义，收起它
+      const bufEl = $(".reader-bottom-buffer");
+      if (bufEl) bufEl.style.display = (current >= flat.length - 1) ? "none" : "";
     }
 
     /* ---------- 读到底自动下一章 ---------- */
@@ -803,6 +810,9 @@
     body.style.setProperty("--reader-size", settings.fontSize + "px");
     body.style.setProperty("--reader-line", settings.lineHeight);
     body.style.setProperty("--reader-font", READER_FONTS[settings.fontFamily] || READER_FONTS.serif);
+    // 章末空白缓冲高度：开启「自动下一章」时留出一段蓄意下滑的距离，
+    // 关闭时压到最小，避免读完后拖着一大片空白。
+    body.style.setProperty("--reader-buffer", settings.autoNext ? "40vh" : "24px");
     // 同步设置面板 UI（若存在）
     const sizeVal = $("#fontSizeValue");
     if (sizeVal) sizeVal.textContent = settings.fontSize;
@@ -812,9 +822,14 @@
     $$(".rs-opt[data-fontfam]").forEach(el => {
       el.classList.toggle("active", el.dataset.fontfam === settings.fontFamily);
     });
-    $$(".rs-opt[data-autonext]").forEach(el => {
-      el.classList.toggle("active", (el.dataset.autonext === "on") === !!settings.autoNext);
-    });
+    // 自动下一章：单枚开关（on/off + aria-checked 同步）
+    const autoSw = $("#autoNextSwitch");
+    if (autoSw) {
+      const on = !!settings.autoNext;
+      autoSw.classList.toggle("on", on);
+      autoSw.dataset.autonext = on ? "on" : "off";
+      autoSw.setAttribute("aria-checked", on ? "true" : "false");
+    }
     $$(".theme-dot").forEach(el => {
       el.classList.toggle("active", el.dataset.theme === settings.theme);
     });
@@ -860,14 +875,15 @@
         applyReaderSettings();
       });
     });
-    // 读到底自动下一章
-    $$("#readerSettings [data-autonext]").forEach(el => {
-      el.addEventListener("click", () => {
-        settings.autoNext = el.dataset.autonext === "on";
+    // 自动下一章：开关点击即取反（状态以 settings 为准，不依赖 data 属性）
+    const autoSwBtn = $("#autoNextSwitch");
+    if (autoSwBtn) {
+      autoSwBtn.addEventListener("click", () => {
+        settings.autoNext = !settings.autoNext;
         saveReaderSettings(settings);
         applyReaderSettings();
       });
-    });
+    }
     // 主题
     $$("#readerSettings [data-theme]").forEach(el => {
       el.addEventListener("click", () => {

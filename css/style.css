@@ -541,6 +541,12 @@ section{position:relative}
   max-width:760px;margin:0 auto;padding:96px 24px 80px;
   font-family:var(--font-serif);
 }
+/* 章末空白缓冲（阅读页专用，替代页脚）：
+   开启「自动下一章」时高度为 40vh，让"滑到最底部"成为一次蓄意动作；
+   关闭时（停在本章）由 JS 把变量压到 24px。 */
+.reader-bottom-buffer{
+  height:var(--reader-buffer,40vh);min-height:24px;pointer-events:none;
+}
 .reader-head{text-align:center;margin-bottom:32px}
 .reader-head .book-link{
   font-size:13px;color:var(--muted);text-decoration:none;letter-spacing:.1em;
@@ -609,6 +615,24 @@ section{position:relative}
   font-family:var(--font-sans);color:var(--ink-soft);
 }
 .rs-opt.active{border-color:var(--green-deep);background:var(--green-soft);color:var(--ink);font-weight:600}
+/* 自动下一章：单枚开关 */
+.rs-row-switch{align-items:center}
+.rs-switch-label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rs-switch-label .rs-label{min-width:0}
+.rs-hint{font-size:11px;color:var(--muted);font-family:var(--font-sans);letter-spacing:.01em}
+.rs-switch{
+  position:relative;flex-shrink:0;width:50px;height:28px;padding:0;
+  border-radius:999px;border:1.5px solid var(--line);background:var(--paper-deep);
+  cursor:pointer;transition:background .22s,border-color .22s;
+}
+.rs-switch .rs-switch-knob{
+  position:absolute;top:50%;left:1.5px;width:22px;height:22px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 4px rgba(90,75,50,.3);
+  transform:translateX(0) translateY(-50%);transition:transform .22s;
+}
+.rs-switch:focus-visible{outline:2px solid var(--green-deep);outline-offset:2px}
+.rs-switch.on{background:var(--green-deep);border-color:var(--green-deep)}
+.rs-switch.on .rs-switch-knob{transform:translateX(22px) translateY(-50%)}
 /* 主题色点 */
 .rs-theme-dots{display:flex;gap:12px}
 .theme-dot{
@@ -640,6 +664,11 @@ body.reader-theme-paper{
 body.reader-theme-dark{
   --reader-bg:#22211E;--reader-text:#C8BFB0;
 }
+/* 夜间主题下的自动下一章开关（--paper-deep 是亮色，需单独覆盖） */
+body.reader-theme-dark .rs-switch{background:#3A3834;border-color:#4A4640}
+body.reader-theme-dark .rs-switch .rs-switch-knob{background:#8A8275}
+body.reader-theme-dark .rs-switch.on{background:var(--green-deep);border-color:var(--green-deep)}
+body.reader-theme-dark .rs-switch.on .rs-switch-knob{background:#EAF4EE}
 body.reader-theme-dark .reader-topbar{--reader-bar-bg:rgba(34,33,30,.92)}
 body.reader-theme-dark .reader-topbar{border-color:#3A3834}
 body.reader-theme-dark .reader-back,.body.reader-theme-dark .icon-btn{color:#B5AC9C}
@@ -849,7 +878,12 @@ footer{
   .hero-search-btn{padding:10px 14px;font-size:13px}
   .novel-grid{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px}
   .features-grid{grid-template-columns:1fr}
-  .shelf-grid{grid-template-columns:1fr 1fr;gap:14px}
+  /* 书架页：整体收紧，让书架本身一屏可见（与书城同为一行 3 本） */
+  .shelf-hero{padding:84px 0 2px}
+  .shelf-hero .section-tag{display:none}
+  .shelf-hero .section-sub{display:none}
+  .shelf-hero .section-title{font-size:22px;margin-bottom:0}
+  .shelf-grid{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
   /* 手机端书城卡片紧凑化：一行 3 本，一屏约 9 本 */
   .novel-card .nc-cover{aspect-ratio:1/1}
   .novel-card .nc-cover .cover-title{font-size:14px;letter-spacing:.08em;padding:6px 2px}
@@ -862,10 +896,14 @@ footer{
   .novel-card .nc-link{display:none}
   .novel-card .nc-status{font-size:11px}
   /* 书架卡片手机端紧凑化 */
-  .shelf-card .shelf-cover .cover-title{font-size:15px}
-  .shelf-card .shelf-body{padding:12px 12px 14px}
-  .shelf-card .shelf-name{font-size:15px}
-  .shelf-card .shelf-progress{font-size:11px;margin-bottom:8px}
+  /* 书架卡片手机端紧凑化：封面方形、去掉重复书名与冗余按钮文字 */
+  .shelf-card .shelf-cover{aspect-ratio:1/1}
+  .shelf-card .shelf-cover .cover-title{font-size:12px;letter-spacing:.04em;padding:0 4px;text-align:center}
+  .shelf-card .shelf-body{padding:7px 7px 9px}
+  .shelf-card .shelf-name{display:none}
+  .shelf-card .shelf-progress{font-size:10px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shelf-card .progress-bar{height:4px}
+  .shelf-card .shelf-resume{display:none}
   .page{padding:110px 0 50px}
   .reader-wrap{padding:100px 18px 60px}
   .reader-content{font-size:var(--reader-size,16.5px);line-height:var(--reader-line,2)}

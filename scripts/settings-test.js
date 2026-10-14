@@ -1,4 +1,5 @@
-/* 验证阅读设置：字号 A-/A+、行距多档、字体切换，CSS 变量是否正确写入 body */
+/* 验证阅读设置：字号 A-/A+、行距多档、字体切换、自动下一章开关，
+   以及各项 CSS 变量是否被正确写入 body、是否持久化到 localStorage */
 const fs = require("fs");
 const path = require("path");
 const { JSDOM } = require("jsdom");
@@ -70,6 +71,19 @@ const click = async (el) => {
   check("字体按钮高亮", doc.querySelector(".rs-opt[data-fontfam='kai']").classList.contains("active"));
   const fontOpts = doc.querySelectorAll(".rs-opt[data-fontfam]").length;
   check("字体选项数 ≥4", fontOpts >= 4, `${fontOpts} 种`);
+
+  // 自动下一章：单枚开关
+  const sw = doc.querySelector("#autoNextSwitch");
+  check("自动下一章开关存在且默认开启", !!sw && sw.getAttribute("aria-checked") === "true",
+    sw ? `aria-checked=${sw.getAttribute("aria-checked")}` : "元素缺失");
+  const buf = () => body.style.getPropertyValue("--reader-buffer").trim();
+  check("开启时章末缓冲 40vh", buf() === "40vh", buf());
+  await click(sw);
+  check("点击开关 → 关闭（状态同步）", !sw.classList.contains("on") && sw.getAttribute("aria-checked") === "false",
+    `class=${sw.className}, aria=${sw.getAttribute("aria-checked")}`);
+  check("关闭后章末缓冲压到 24px", buf() === "24px", buf());
+  await click(sw);
+  check("再点 → 开启并恢复 40vh 缓冲", sw.classList.contains("on") && buf() === "40vh", `class=${sw.className}, buf=${buf()}`);
 
   const saved = JSON.parse(window.localStorage.getItem("shijuan_reader_settings_v1") || "{}");
   check("设置已持久化", saved.fontSize === 18 && saved.lineHeight === 2.8 && saved.fontFamily === "kai",
