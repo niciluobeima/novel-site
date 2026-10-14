@@ -32,6 +32,7 @@ novel-site/
 │   ├── import_nilizhangcheng.py # 《逆炼长生》分卷合并导入专用
 │   ├── clean_nily.py      # 清理 nily 块中的 `---` 占位段落
 │   ├── check_books.py     # 数据完整性检查（各卷章节数 + novels.js 一致性）
+│   ├── book_words.py      # 统计任意书的章节数与总字数
 │   ├── logic-test.js      # jsdom 逻辑自测（Node）
 │   ├── settings-test.js   # 阅读设置自测（字号/行距/字体/持久化）
 │   ├── smoke-test.js      # 端到端冒烟测试（jsdom 直读真实分片，无需浏览器）
@@ -58,12 +59,14 @@ js/books.source.js  ──split_books.js──▶  js/books.js（目录索引，
 本站是**纯静态站点**，数据全部在 `js/novels.js`（元数据）与 `js/books.source.js`（正文）两个文件中。有 2 种管理方式：
 
 ### 方式一：直接编辑数据文件（最简单）
+
 - 新增/修改书籍：编辑 `js/novels.js` 的 `window.NOVELS` 数组。
 - 新增/修改章节：编辑 `js/books.source.js`，按 `window.BOOKS["slug"] = { title, volumes: [{ name, chapters: [{ title, content }] }] }` 添加（单卷书也可用旧扁平结构 `{ title, chapters }`）。
 - **改完必须跑一次拆包**：`node scripts/split_books.js`（会重建 `js/books.js` 与 `chapters/`）。
 - 保存后刷新页面即可看到。**不要手改 `js/books.js`**（它是生成物）。
 
 ### 方式二：一键导入脚本（推荐，适合任何小说）
+
 **`scripts/import_book.py` 是统一导入工具**，txt / md / 目录都能导，一条命令搞定：
 
 ```bash
@@ -88,12 +91,14 @@ python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版\第三卷-灰潮
 > **引号规范化**：`import_book.py` 与 `_regenerate_books.py` 都会把正文中的 ASCII 直引号 `"` 成对转换为中文弯引号 `“` `”`，因此数据中不需要反斜杠转义，浏览器渲染不会出现 `\` 符号。若旧数据已含反斜杠，用 `_regenerate_books.py` 重新生成即可彻底清除。
 
 可选参数：
+
 - `--slug`：URL 标识（英文/拼音），如 `jinshi`（不填则自动从文件名生成）｜ 加 `--slug` 即启用「合并进已有书」模式
 - `--volume`：指定插入到哪一卷（配合 `--slug` 使用）
 - `--name`：书名 ｜ `--author`：作者 ｜ `--category`：分类 ｜ `--status`：连载/完结
 - `--tagline`：一句话简介 ｜ `--desc`：完整简介 ｜ `--prefix`：分卷目录的 slug 前缀
 
 脚本特性：
+
 1. 自动识别 txt / md / 目录（分卷 or 平铺）三种来源
 2. 自动尝试 utf-8 / gbk / big5 编码
 3. 按「第X章 / 序章 / 楔子 / 番外」等标题拆章；md 小节标题（## 一）转为 ※ 分隔符
@@ -108,12 +113,14 @@ python scripts/import_book.py "E:\烬世-灰域觉醒\长篇版\第三卷-灰潮
 
 ## 二·五、日常操作速查
 
-| 想做什么 | 命令 |
-| --- | --- |
-| 导入新章节（追加到某卷） | `python scripts/import_book.py "路径" --slug jinshi --volume 第三卷-灰潮起源` |
-| 改完 `books.source.js` 后重建 | `node scripts/split_books.js` |
-| 检查各卷章节数 | `python scripts/check_books.py` |
-| 跑全部自测 | `node scripts/smoke-test.js`（另有 `logic-test.js`/`settings-test.js`/`import-merge-test.py`） |
+| 想做什么                     | 命令                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| 导入新章节（追加到某卷）             | `python scripts/import_book.py "路径" --slug jinshi --volume 第三卷-灰潮起源`                       |
+| 改完 `books.source.js` 后重建 | `node scripts/split_books.js`                                                              |
+| 检查各卷章节数                  | `python scripts/check_books.py`                                                            |
+| 统计章节数与总字数                | `python scripts/book_words.py`（可跟 slug，如 `book_words.py nily`）                             |
+| 跑全部自测                    | `node scripts/smoke-test.js`（另有 `logic-test.js`/`settings-test.js`/`import-merge-test.py`） |
+| **导入新书 / 续写怎么操作**        | 见 [`导入新小说速查.md`](导入新小说速查.md)                                                               |
 
 ---
 
@@ -142,6 +149,7 @@ python -m http.server 8765
 纯静态站点，可直接部署到 **Cloudflare Pages**（免费，Git 集成自动部署）、GitHub Pages 或任意静态托管。
 
 ### Cloudflare Pages（推荐）
+
 1. 将本项目推送到 GitHub 仓库（在项目目录执行）：
    ```bash
    git init
@@ -156,6 +164,7 @@ python -m http.server 8765
 4. 部署完成后，每次 `git push` 自动 1-2 分钟更新上线
 
 ### 本地改动后上线
+
 ```bash
 git add .
 git commit -m "更新小说/章节"
@@ -185,8 +194,8 @@ node scripts/settings-test.js
 python scripts/import-merge-test.py
 ```
 
-> 若提示找不到 `jsdom`，先在项目目录 `npm i -D jsdom`。
-> `smoke-test.js` 会把 `chapters/**.js` 的加载改写到磁盘读取，因此它同时校验了
+> 若提示找不到 `jsdom`，先在项目目录 `npm i -D jsdom`。  
+> `smoke-test.js` 会把 `chapters/**.js` 的加载改写到磁盘读取，因此它同时校验了  
 > 「文件名规范 / 目录索引 / 分片内容」三者是否互相一致 —— 章节打不开这类问题会立刻暴露。
 
 ---

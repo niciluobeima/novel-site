@@ -42,11 +42,11 @@ const emptyVols = slug => volsOf(slug).filter(v => (v.chapters || []).length ===
 
 const SLUG = "jinshi";
 const BOOK_NAME = "烬世：灰域觉醒";
-const TOTAL_CHAPTERS = 461;
+const TOTAL_CHAPTERS = 518;
 const VOLUME_COUNT = 5;
 const SLUG2 = "nily";
 const BOOK2_NAME = "逆炼长生";
-const TOTAL2_CHAPTERS = 147;
+const TOTAL2_CHAPTERS = 300;
 const VOLUME2_COUNT = 3;
 
 // ---------- jsdom 骨架 ----------
@@ -203,7 +203,7 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   console.log("\n【4】阅读页（真实分片按需加载）");
   const reader = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=0`);
   await wait(400);
-  check("首章标题", txt(reader, ".reader-title").indexOf("第001章") !== -1, txt(reader, ".reader-title"));
+  check("首章标题", txt(reader, ".reader-title").indexOf("第1章") !== -1, txt(reader, ".reader-title"));
   check("首章正文段落", qa(reader, ".reader-content p").length >= 3, `${qa(reader, ".reader-content p").length} 段`);
   check("首章分片真实加载", reader.__chapterHits.some(h => h === `${SLUG}/000.js`), reader.__chapterHits.join(","));
   check("阅读页无进度条元素", !q(reader, "#readerProgressFill") && !q(reader, ".reader-progress-bar"));
@@ -246,7 +246,7 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   await wait(400);
   const ch2Title = txt(reader2, ".reader-title");
   const ch2Paras = qa(reader2, ".reader-content p").length;
-  check("第二章标题可读", ch2Title.indexOf("第002章") !== -1, ch2Title);
+  check("第二章标题可读", ch2Title.indexOf("第2章") !== -1, ch2Title);
   check("第二章正文已渲染", ch2Paras >= 3, `${ch2Paras} 段`);
   check("第二章分片真实加载", reader2.__chapterHits.some(h => h === `${SLUG}/001.js`), reader2.__chapterHits.join(","));
   check("第二章无加载错误提示", !q(reader2, ".reader-error"), txt(reader2, ".reader-error"));
@@ -255,19 +255,19 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   if (n2) {
     click(reader2, n2);
     await wait(120);
-    check("第二章→下一章切换", txt(reader2, ".reader-title").indexOf("第003章") !== -1, txt(reader2, ".reader-title"));
+    check("第二章→下一章切换", txt(reader2, ".reader-title").indexOf("第3章") !== -1, txt(reader2, ".reader-title"));
   }
   reader2.window.close();
 
-  // 跨卷边界：卷一末章(ch=79) → 卷二首章
-  const readerB = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=79`);
+  // 跨卷边界：卷一末章(ch=94) → 卷二首章(第96章)
+  const readerB = makeDom(readerHtml, `http://localhost/reader.html?slug=${SLUG}&ch=94`);
   await wait(400);
-  check("跨卷边界·卷一末章", txt(readerB, ".reader-title").indexOf("第080章") !== -1, txt(readerB, ".reader-title"));
+  check("跨卷边界·卷一末章", txt(readerB, ".reader-title").indexOf("第95章") !== -1, txt(readerB, ".reader-title"));
   const nB = q(readerB, "#nextCh");
   if (nB) {
     click(readerB, nB);
     await wait(150);
-    check("跨卷边界·跳入卷二首章", txt(readerB, ".reader-title").indexOf("第001章") !== -1 && txt(readerB, ".reader-title").indexOf("第081章") === -1, txt(readerB, ".reader-title"));
+    check("跨卷边界·跳入卷二首章", txt(readerB, ".reader-title").indexOf("第96章") !== -1, txt(readerB, ".reader-title"));
   }
   readerB.window.close();
 
@@ -301,14 +301,14 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   const shelf = makeDom(shelfHtml, "http://localhost/library.html", {
     seed: {
       shijuan_shelf_v1: JSON.stringify([
-        { slug: SLUG, name: BOOK_NAME, coverClass: "c3", chapterIndex: 1, chapterTitle: "第002章 零级废物", total: TOTAL_CHAPTERS, updatedAt: Date.now() },
+        { slug: SLUG, name: BOOK_NAME, coverClass: "c3", chapterIndex: 1, chapterTitle: "第2章 零级废物", total: TOTAL_CHAPTERS, updatedAt: Date.now() },
         { slug: SLUG2, name: BOOK2_NAME, coverClass: "c1", chapterIndex: 0, chapterTitle: "第001章", total: TOTAL2_CHAPTERS, updatedAt: Date.now() - 1000 }
       ])
     }
   });
   await wait(300);
   check("书架渲染两本最近阅读", qa(shelf, ".shelf-card").length === 2, `${qa(shelf, ".shelf-card").length} 本`);
-  check("书架显示阅读进度", txt(shelf, ".shelf-progress").indexOf("第002章") !== -1, txt(shelf, ".shelf-progress"));
+  check("书架显示阅读进度", txt(shelf, ".shelf-progress").indexOf("第2章") !== -1, txt(shelf, ".shelf-progress"));
   shelf.window.close();
 
   /* ================= 6. 静态资源体检 ================= */
