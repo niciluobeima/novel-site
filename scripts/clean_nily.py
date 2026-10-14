@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-安全清理 books.js 中 nily 块的 '---' 段落，并更新 novels.js。
+安全清理 js/books.source.js 中 nily 块的 '---' 段落，并更新 novels.js。
 策略：解析整个 nily 块的所有章节 → 清理 → 整体重建 nily 块 → 替换。
+结束时自动执行 split_books.js 重建目录索引与正文分片。
 """
 import os
 import re
 import json
 import shutil
 import datetime
+import sys
 
 SITE_JS = r"C:/Users/Administrator/Desktop/调屏和项目/novel-site/js"
-BOOKS_PATH = os.path.join(SITE_JS, "books.js")
+BOOKS_PATH = os.path.join(SITE_JS, "books.source.js")
 NOVELS_PATH = os.path.join(SITE_JS, "novels.js")
 SOURCE_BASE = r"E:/逆炼长生/长篇版"
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import import_book as ib  # noqa: E402  （复用 run_split）
 
 
 def get_latest_chapter_title():
@@ -164,6 +169,8 @@ def main():
     with open(NOVELS_PATH, "w", encoding="utf-8") as f:
         f.write(novels_text)
     print(f"[已更新] {NOVELS_PATH}")
+
+    ib.run_split()
 
 if __name__ == "__main__":
     latest_title = get_latest_chapter_title()

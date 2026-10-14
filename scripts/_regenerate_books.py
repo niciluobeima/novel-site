@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-一次性修复脚本：从源 md 重新生成干净的 js/books.js
+《烬世：灰域觉醒》源重建脚本：从源 md 重新生成干净的 jinshi 块
 
 背景：
-    import_book.py 增量合并时，正则未正确处理连续反斜杠，
+    import_book.py 早期增量合并时，正则未正确处理连续反斜杠，
     导致 ASCII 直引号 " 被反复转义，反斜杠指数累积（1→3→7…）。
     本脚本从 E:/烬世-灰域觉醒/长篇版 的 461 个源 md 重新生成，
     并把 ASCII 对话引号成对转换为中文弯引号 " "，
     从根源上消除反斜杠转义问题。
 
 输出：
-    js/books.js 仅包含 window.BOOKS["jinshi"]（五卷合并，volumes 内联结构）。
-    旧文件自动备份为 .bak.regenerate。
+    js/books.source.js（唯一正文源）中 window.BOOKS["jinshi"] 的块
+    （五卷合并，volumes 内联结构）。
+    - 若该文件已存在，只【替换 jinshi 块】，其它书（如 nily）原样保留；
+    - 旧文件自动备份为 .bak.regenerate。
+    写完后自动执行 scripts/split_books.js 重建 js/books.js 与 chapters/。
 """
 
 import os
@@ -20,6 +23,11 @@ import re
 import json
 import shutil
 import datetime
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import import_book as ib  # noqa: E402  （复用 run_split）
 
 SRC = r"E:/烬世-灰域觉醒/长篇版"
 BOOK_SLUG = "jinshi"
@@ -113,7 +121,7 @@ def chapter_obj(title, paras, indent='        '):
     """生成一个章节对象的 JS 文本（indent 为 title 行的缩进）。"""
     title_json = json.dumps(title, ensure_ascii=False)
     paras_json = json.dumps(paras, ensure_ascii=False, indent=2)
-    # 将 paras_json 的多行缩进统一为 10 空格（与标题行对齐）
+    # 将 paras_json 的多行缩进统一为与 title 对齐
     inner_indent = indent + '  '
     paras_json = paras_json.replace('\n', '\n' + inner_indent)
     return (
@@ -124,23 +132,9 @@ def chapter_obj(title, paras, indent='        '):
     )
 
 
-def build_books_js(volumes):
-    """构造完整 books.js 内容（只含合并书 jinshi，volumes 内联）。"""
+def build_jinshi_block(volumes):
+    """构造 window.BOOKS["jinshi"] = {...}; 块文本（不含文件头 / 工具函数）。"""
     lines = []
-    lines.append('/* =====================================================')
-    lines.append('   拾卷 · 章节数据')
-    lines.append('   结构：window.BOOKS[slug] = { title, volumes: [{ name, chapters: [{ title, content }] }] }')
-    lines.append('   content 使用数组表示段落，每项一段。')
-    lines.append('   （当前仅收录《烬世：灰域觉醒》长篇版，五卷合并）')
-    lines.append('   本文件由 scripts/_regenerate_books.py 从源 md 重新生成，')
-    lines.append('   对话引号已规范为中文弯引号，无转义反斜杠。')
-    lines.append('   生成时间：' + datetime.date.today().isoformat())
-    lines.append('   ===================================================== */')
-    lines.append('window.BOOKS = window.BOOKS || {};')
-    lines.append('')
-    lines.append('(function(){')
-    lines.append('  "use strict";')
-    lines.append('')
     lines.append('window.BOOKS["' + BOOK_SLUG + '"] = {')
     lines.append('  title: ' + json.dumps(BOOK_TITLE, ensure_ascii=False) + ',')
     lines.append('  volumes: [')
@@ -153,10 +147,29 @@ def build_books_js(volumes):
         ch_objs = [chapter_obj(t, p) for t, p in chapters]
         lines.append(',\n'.join(ch_objs))
         lines.append('      ]')
-        tail = '    }' if vi == len(volumes) - 1 else '    },'
-        lines.append(tail)
+        lines.append('    }' if vi == len(volumes) - 1 else '    },')
     lines.append('  ]')
     lines.append('};')
+    return '\n'.join(lines)
+
+
+def build_books_js(volumes):
+    """构造【完整】books.source.js 内容（仅当目标文件不存在时使用）。"""
+    lines = []
+    lines.append('/* =====================================================')
+    lines.append('   拾卷 · 章节数据源（唯一正文来源）')
+    lines.append('   结构：window.BOOKS[slug] = { title, volumes: [{ name, chapters: [{ title, content }] }] }')
+    lines.append('   content 使用数组表示段落，每项一段。')
+    lines.append('   本文件由 scripts/_regenerate_books.py 从源 md 重新生成，')
+    lines.append('   对话引号已规范为中文弯引号，无转义反斜杠。')
+    lines.append('   生成时间：' + datetime.date.today().isoformat())
+    lines.append('   ===================================================== */')
+    lines.append('window.BOOKS = window.BOOKS || {};')
+    lines.append('')
+    lines.append('(function(){')
+    lines.append('  "use strict";')
+    lines.append('')
+    lines.append(build_jinshi_block(volumes))
     lines.append('')
     lines.append('/* 工具函数：展平合并书的所有章节（带卷信息） */')
     lines.append('window.getFlatChapters = function(slug) {')
@@ -191,21 +204,38 @@ def main():
     total = sum(len(ch) for _, ch in volumes)
     print(f"\n共 {len(volumes)} 卷，{total} 章")
 
-    # 构造 JS
-    js = build_books_js(volumes)
+    full = build_books_js(volumes)
+    m = re.search(r'window\.BOOKS\["' + BOOK_SLUG + r'"\]\s*=\s*\{.*?\n\s*\};', full, re.S)
+    block = m.group(0) if m else full
 
-    # 备份旧文件
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'books.js')
-    out = os.path.normpath(out)
+    out = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'books.source.js'))
+
     if os.path.exists(out):
-        bak = out + '.bak.regenerate'
-        shutil.copy2(out, bak)
-        print(f"已备份旧文件 → {os.path.basename(bak)}")
+        with open(out, encoding='utf-8') as f:
+            text = f.read()
+        shutil.copy2(out, out + '.bak.regenerate')
+        print("已备份 → " + os.path.basename(out) + ".bak.regenerate")
+        m2 = re.search(r'window\.BOOKS\["' + BOOK_SLUG + r'"\]\s*=\s*\{.*?\n\s*\};', text, re.S)
+        if m2:
+            text = text[:m2.start()] + block + text[m2.end():]
+            print("[替换] 已更新 books.source.js 中的 jinshi 块（其它书保留）")
+        else:
+            idx = text.rfind("})();")
+            if idx != -1:
+                text = text[:idx] + block + "\n\n" + text[idx:]
+            else:
+                text = text + "\n" + block + "\n"
+            print("[新增] 未找到 jinshi 块，已插入")
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(text)
+    else:
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(full)
+        print("✅ 已新建 " + out)
 
-    with open(out, 'w', encoding='utf-8') as f:
-        f.write(js)
-    print(f"✅ 已写入 {out}")
-    print(f"   books.js 大小：{os.path.getsize(out)} 字节")
+    print("   books.source.js 大小：" + str(os.path.getsize(out)) + " 字节")
+    ib.run_split()
     return 0
 
 

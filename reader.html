@@ -6,9 +6,7 @@
   <title>阅读 · 拾卷</title>
   <meta name="description" content="沉浸式小说阅读。拾卷·阅世界。">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%236FAF8B'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='%23FFFDF8' font-family='serif' font-weight='bold'>拾</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- 字体：使用系统字体，不依赖 Google Fonts（避免国内加载慢/字体闪动） -->
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -21,14 +19,11 @@
         <div class="reader-book-name"><a href="#" id="readerBookLink">书名</a></div>
         <div class="reader-tools">
           <button class="icon-btn" id="readerCatalogBtn" aria-label="目录">☰</button>
+          <button class="icon-btn" id="readerFullBtn" aria-label="全屏">⛶</button>
           <button class="icon-btn" id="readerSettingsBtn" aria-label="阅读设置">⚙</button>
         </div>
       </div>
-      <!-- 阅读进度条 -->
-      <div class="reader-progress-bar"><div class="reader-progress-fill" id="readerProgressFill"></div></div>
     </header>
-
-    <!-- 阅读进度条 -->
 
     <!-- 正文 -->
     <main>
@@ -71,6 +66,14 @@
       </div>
 
       <div class="rs-row">
+        <span class="rs-label">读到底</span>
+        <div class="rs-options">
+          <button class="rs-opt" data-autonext="on">自动下一章</button>
+          <button class="rs-opt" data-autonext="off">停在本章</button>
+        </div>
+      </div>
+
+      <div class="rs-row">
         <span class="rs-label">主题</span>
         <div class="rs-theme-dots">
           <button class="theme-dot sepia" data-theme="sepia" title="羊皮纸"><span class="td-name">羊皮纸</span></button>
@@ -90,6 +93,12 @@
       <div class="rc-body" id="readerCatalogBody"></div>
     </div>
     <div class="reader-mask" id="readerMask"></div>
+
+    <!-- 读到底自动下一章提示 -->
+    <div class="auto-next-hint" id="autoNextHint">
+      <span>即将进入下一章…</span>
+      <button class="an-cancel" id="autoNextCancel">取消</button>
+    </div>
 
   </div>
 

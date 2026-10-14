@@ -3,7 +3,8 @@
 """
 《逆炼长生》专用导入脚本
 将 E:/逆炼长生/长篇版 下的分卷 md 章节解析为拾卷 volumes 结构，
-合并为一本《逆炼长生》写入 js/books.js，并更新 js/novels.js。
+合并为一本《逆炼长生》写入 js/books.source.js（唯一正文源），
+并更新 js/novels.js；结束时自动执行 split_books.js 重建索引与分片。
 """
 import os
 import re
@@ -15,8 +16,11 @@ import datetime
 BASE = r"E:/逆炼长生/长篇版"
 SITE_JS = r"C:/Users/Administrator/Desktop/调屏和项目/novel-site/js"
 
-BOOKS_PATH = os.path.join(SITE_JS, "books.js")
+BOOKS_PATH = os.path.join(SITE_JS, "books.source.js")
 NOVELS_PATH = os.path.join(SITE_JS, "novels.js")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import import_book as ib  # noqa: E402  （复用 run_split）
 
 # 卷目录 -> 卷名
 VOLUMES = [
@@ -253,6 +257,8 @@ window.BOOKS["nily"] = {{
         with open(NOVELS_PATH, "w", encoding="utf-8") as f:
             f.write(new_novels)
         print(f"[写入] {NOVELS_PATH} 完成（新增 nily）")
+
+    ib.run_split()
 
 
 if __name__ == "__main__":

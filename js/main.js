@@ -10,6 +10,18 @@
   function $ (sel, ctx) { return (ctx || document).querySelector(sel); }
   function $$ (sel, ctx) { return Array.from((ctx || document).querySelectorAll(sel)); }
 
+  /* 取"有章节的卷"：过滤掉 0 章的空占位卷，避免出现点进去空白的死链分卷卡片。
+     空卷不贡献章节数，因此过滤后各卷的全局章节起始下标保持不变。
+     全为空时回退为原始卷（兼容无卷结构的书）。 */
+  function realVolumes(book) {
+    if (!book) return [];
+    const vols = (book.volumes && book.volumes.length)
+      ? book.volumes
+      : (book.chapters ? [{ name: book.title || "", chapters: book.chapters }] : []);
+    const kept = vols.filter(v => (v.chapters || []).length > 0);
+    return kept.length ? kept : vols;
+  }
+
   /* ---------- 书架/阅读进度（localStorage 持久化） ---------- */
   const SHELF_KEY = "shijuan_shelf_v1";
   const Shelf = {
@@ -349,7 +361,7 @@
       (document.querySelector('meta[name="description"]').content = novel.tagline);
 
     // 卷信息（可点击进入对应卷目录）
-    const volumes = (book && book.volumes) || [];
+    const volumes = realVolumes(book);
     const progress = window.GHShelf.getProgress(slug);
     const continueIndex = progress ? progress.chapterIndex : -1;
     const volInfo = volumes.length ? volumes.map((v, i) => {
@@ -433,7 +445,7 @@
 
     const progress = window.GHShelf.getProgress(slug);
     // 目录数据：若有卷结构，则按卷分组
-    const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
+    const volumes = realVolumes(book);
     // 全局章节索引映射（用于跨卷跳转）
     const flat = window.getFlatChapters ? window.getFlatChapters(slug) : [];
     // 当前选中的卷（-1 = 全部）
@@ -525,6 +537,25 @@
   }
 
   /* ---------- 阅读页 ---------- */
+  /* ---------- 章节正文按需加载 ---------- */
+  const CHAPTER_DIR = "chapters/";
+  function loadChapterContent(slug, index) {
+    const key = slug + "/" + index;
+    if (window.__CH__ && window.__CH__[key]) return Promise.resolve(window.__CH__[key]);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = CHAPTER_DIR + slug + "/" + String(index).padStart(3, "0") + ".js";
+      s.async = true;
+      s.onload = () => {
+        const c = window.__CH__ && window.__CH__[key];
+        if (c) resolve(c);
+        else reject(new Error("章节数据缺失：" + key));
+      };
+      s.onerror = () => reject(new Error("章节加载失败：" + key));
+      document.head.appendChild(s);
+    });
+  }
+
   function initReader() {
     const wrap = $("#readerWrap");
     if (!wrap) return;
@@ -539,7 +570,7 @@
       return;
     }
 
-    const volumes = (book.volumes && book.volumes.length) ? book.volumes : [{ name: book.title || "", chapters: book.chapters }];
+    const volumes = realVolumes(book);
     let current = Math.max(0, Math.min(isNaN(chParam) ? 0 : chParam, flat.length - 1));
 
     // 渲染目录抽屉
@@ -569,15 +600,6 @@
       }).join("");
     }
 
-    // 更新顶部进度条
-    function updateProgress() {
-      const fill = $("#readerProgressFill");
-      if (fill) {
-        const pct = flat.length ? Math.min(100, Math.round(((current + 1) / flat.length) * 100)) : 0;
-        fill.style.width = pct + "%";
-      }
-    }
-
     function openCatalog() {
       renderCatalog();
       const cat = $("#readerCatalog");
@@ -594,12 +616,23 @@
       document.body.classList.remove("reader-lock");
     }
 
-    function renderChapter() {
+    let loadToken = 0;
+
+    function goTo(index) {
+      const i = Math.max(0, Math.min(index, flat.length - 1));
+      if (i === current) return;
+      current = i;
+      autoNextCancel();
+      renderChapter();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function renderChapter() {
       const ch = flat[current];
+      const myIndex = current;
       document.title = novel.name + " · " + ch.title + " · 拾卷";
       // 记录阅读进度
       window.GHShelf.record(slug, current);
-      updateProgress();
 
       // 更新顶部工具条
       const bookLink = $("#readerBookLink");
@@ -610,7 +643,6 @@
       const backLink = $("#readerBackLink");
       if (backLink) backLink.href = "chapters.html?slug=" + slug;
 
-      const contentHtml = (ch.content || []).map(p => `<p>${p}</p>`).join("");
       const prevDisabled = current <= 0 ? "disabled" : "";
       const nextDisabled = current >= flat.length - 1 ? "disabled" : "";
 
@@ -632,7 +664,7 @@
           <div class="reader-index">${ch.volumeName ? ch.volumeName + " · " : ""}第 ${current + 1} 章 · 共 ${flat.length} 章</div>
         </div>
         <div class="reader-divider"><span class="dot"></span><span>拾卷 · 阅世界</span><span class="dot"></span></div>
-        <div class="reader-content">${contentHtml}</div>
+        <div class="reader-content" id="readerBody"><div class="reader-loading">正文加载中…</div></div>
         <div class="reader-nav">
           <button class="btn btn-ghost" id="prevCh" ${prevDisabled}>← 上一章</button>
           <select class="reader-chapter-select" id="chapterSelect" aria-label="选择章节">
@@ -642,16 +674,81 @@
         </div>
       `;
 
-      $("#prevCh").addEventListener("click", () => {
-        if (current > 0) { current--; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      $("#prevCh").addEventListener("click", () => goTo(current - 1));
+      $("#nextCh").addEventListener("click", () => goTo(current + 1));
+      $("#chapterSelect").addEventListener("change", e => goTo(parseInt(e.target.value, 10)));
+
+      // 正文按需加载（拆包后正文在 chapters/ 独立文件中）
+      const token = ++loadToken;
+      let paras = ch.content;
+      if (!paras || !paras.length) {
+        try {
+          paras = await loadChapterContent(slug, myIndex);
+        } catch (err) {
+          if (token === loadToken) {
+            const b = $("#readerBody");
+            if (b) b.innerHTML = '<div class="reader-error">本章正文加载失败，请检查网络后重试。</div>';
+          }
+          return;
+        }
+      }
+      if (token !== loadToken || myIndex !== current) return;
+      const bodyEl = $("#readerBody");
+      if (bodyEl) bodyEl.innerHTML = (paras || []).map(p => `<p>${p}</p>`).join("");
+    }
+
+    /* ---------- 读到底自动下一章 ---------- */
+    let autoNextTimer = null;
+    const hintEl = $("#autoNextHint");
+    function autoNextCancel() {
+      if (autoNextTimer) { clearTimeout(autoNextTimer); autoNextTimer = null; }
+      if (hintEl) hintEl.classList.remove("show");
+    }
+    function checkAutoNext() {
+      const s = window.GHReaderSettings ? window.GHReaderSettings.load() : {};
+      if (!s.autoNext) return;
+      if (current >= flat.length - 1) return;
+      const doc = document.documentElement;
+      const atBottom = window.innerHeight + window.scrollY >= doc.scrollHeight - 48;
+      if (atBottom && !autoNextTimer) {
+        if (hintEl) hintEl.classList.add("show");
+        autoNextTimer = setTimeout(() => {
+          autoNextTimer = null;
+          if (hintEl) hintEl.classList.remove("show");
+          goTo(current + 1);
+        }, 1600);
+      } else if (!atBottom && autoNextTimer) {
+        autoNextCancel();
+      }
+    }
+    window.addEventListener("scroll", checkAutoNext, { passive: true });
+    const anCancelBtn = $("#autoNextCancel");
+    if (anCancelBtn) anCancelBtn.addEventListener("click", (e) => { e.stopPropagation(); autoNextCancel(); });
+
+    /* ---------- 点屏翻页：左 1/3 上一章 · 中 1/3 切工具栏 · 右 1/3 下一章 ---------- */
+    const readerPageEl = $("#readerPage");
+    if (readerPageEl) {
+      readerPageEl.addEventListener("click", (e) => {
+        if (e.target.closest("a, button, select, option, input, .reader-settings, .reader-catalog, .reader-mask, .reader-topbar, .reader-nav")) return;
+        const x = e.clientX, w = window.innerWidth;
+        if (x < w * 0.3) goTo(current - 1);
+        else if (x > w * 0.7) goTo(current + 1);
+        else { const tb = $("#readerTopbar"); if (tb) tb.classList.toggle("hidden"); }
       });
-      $("#nextCh").addEventListener("click", () => {
-        if (current < flat.length - 1) { current++; renderChapter(); window.scrollTo({ top: 0, behavior: "smooth" }); }
-      });
-      $("#chapterSelect").addEventListener("change", e => {
-        current = parseInt(e.target.value, 10);
-        renderChapter();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /* ---------- 全屏沉浸 ---------- */
+    const fullBtn = $("#readerFullBtn");
+    if (fullBtn) {
+      fullBtn.addEventListener("click", () => {
+        const d = document, el = d.documentElement;
+        if (!d.fullscreenElement && !d.webkitFullscreenElement) {
+          const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (fn) fn.call(el);
+        } else {
+          const fn = d.exitFullscreen || d.webkitExitFullscreen;
+          if (fn) fn.call(d);
+        }
       });
     }
 
@@ -675,12 +772,12 @@
   const READER_FONT_SIZES = [14, 15, 16, 17, 18, 20, 22, 24, 26, 28];
   // 字体族映射（优先本机中文字体，回退到 Web 字体）
   const READER_FONTS = {
-    serif: "'Noto Serif SC','Songti SC',SimSun,serif",
-    sans: "'Inter','PingFang SC','Microsoft YaHei',sans-serif",
-    kai: "'Kaiti SC',KaiTi,'STKaiti','Noto Serif SC',serif",
-    fangsong: "'FangSong','STFangsong','Noto Serif SC',serif"
+    serif: "'Songti SC','SimSun','Source Han Serif SC','Noto Serif CJK SC',Georgia,serif",
+    sans: "'PingFang SC','Microsoft YaHei','SimHei','Hiragino Sans GB',-apple-system,'Segoe UI',sans-serif",
+    kai: "'Kaiti SC',KaiTi,'STKaiti','Songti SC',serif",
+    fangsong: "'FangSong','STFangsong','Songti SC',serif"
   };
-  const READER_DEFAULTS = { theme: "sepia", fontSize: 17, lineHeight: 2.0, fontFamily: "serif" };
+  const READER_DEFAULTS = { theme: "sepia", fontSize: 17, lineHeight: 2.0, fontFamily: "serif", autoNext: true };
 
   function loadReaderSettings() {
     try {
@@ -714,6 +811,9 @@
     });
     $$(".rs-opt[data-fontfam]").forEach(el => {
       el.classList.toggle("active", el.dataset.fontfam === settings.fontFamily);
+    });
+    $$(".rs-opt[data-autonext]").forEach(el => {
+      el.classList.toggle("active", (el.dataset.autonext === "on") === !!settings.autoNext);
     });
     $$(".theme-dot").forEach(el => {
       el.classList.toggle("active", el.dataset.theme === settings.theme);
@@ -756,6 +856,14 @@
     $$("#readerSettings [data-fontfam]").forEach(el => {
       el.addEventListener("click", () => {
         settings.fontFamily = el.dataset.fontfam;
+        saveReaderSettings(settings);
+        applyReaderSettings();
+      });
+    });
+    // 读到底自动下一章
+    $$("#readerSettings [data-autonext]").forEach(el => {
+      el.addEventListener("click", () => {
+        settings.autoNext = el.dataset.autonext === "on";
         saveReaderSettings(settings);
         applyReaderSettings();
       });

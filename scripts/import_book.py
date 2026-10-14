@@ -23,12 +23,14 @@
     平铺目录：   python scripts/import_book.py "E:\\小说\\我的书md版"
     分卷目录：   python scripts/import_book.py "E:\\烬世-灰域觉醒\\长篇版" --prefix jinshi
     （分卷模式每卷生成一本书：jinshi-v1、jinshi-v2……书名=《烬世：灰域觉醒·第一卷-灰籍》；
-      如需合并为一本含多卷的书，参照 js/books.js 中 window.BOOKS["jinshi"] 的 volumes 结构手工合并）
+      如需合并为一本含多卷的书，用 --volume 指定卷名，会写入已有书的对应卷）
 
 说明：
     - 自动尝试 utf-8 / gbk / big5 编码
     - 同一 slug 重复导入时按「章节标题」去重，仅追加新章节（可增量更新）
-    - 写入 js/books.js 与 js/novels.js，自动备份 .bak
+    - 写入 js/books.source.js（全量正文·唯一数据源）与 js/novels.js，自动备份 .bak
+    - 写完后自动执行 node scripts/split_books.js，
+      重新生成 js/books.js（目录索引）与 chapters/（正文分片）
     - 之后只需 git add . && git commit && git push 即可上线
 """
 
@@ -38,6 +40,7 @@ import sys
 import json
 import datetime
 import shutil
+import subprocess
 
 # ---------- 章节标题识别 ----------
 CHAPTER_RE = re.compile(
@@ -212,15 +215,129 @@ def extract_existing_chapters(block):
     return chapters
 
 
-def append_to_books(path, slug, book_title, chapters, source_note):
-    """把章节数据追加/更新到 js/books.js（按章节标题去重，合并进已有块）。
+def _skip_js_string(text, i):
+    """text[i] 为双引号时，返回字符串结束后的下标。"""
+    i += 1
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            return i + 1
+        i += 1
+    return i
+
+
+def _match_close_bracket(text, open_pos):
+    """text[open_pos] == '['，返回与之匹配的 ']' 下标（忽略字符串内的括号）。"""
+    depth = 0
+    i = open_pos
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            i = _skip_js_string(text, i)
+            continue
+        if c == "[":
+            depth += 1
+        elif c == "]":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def _array_tail(block, open_pos, close_pos):
+    """返回数组内容末尾（最后一个非空白字符）下标；空数组返回 open_pos。"""
+    k = close_pos - 1
+    while k > open_pos and block[k] in " \t\r\n":
+        k -= 1
+    return k
+
+
+def _line_indent(text, pos):
+    """返回 pos 所在行的前导空白字符串。"""
+    ls = text.rfind("\n", 0, pos) + 1
+    n = 0
+    while ls + n < len(text) and text[ls + n] in " \t":
+        n += 1
+    return text[ls:ls + n]
+
+
+def chapter_obj_text(title, paras, indent):
+    """生成一个章节对象的 JS 文本（title / content 均为双引号字符串）。"""
+    title_json = json.dumps(title, ensure_ascii=False)
+    paras_json = json.dumps(paras, ensure_ascii=False, indent=2)
+    inner = indent + "  "
+    paras_json = paras_json.replace("\n", "\n" + inner)
+    return (
+        indent + "{\n"
+        + indent + "  title: " + title_json + ",\n"
+        + indent + "  content: " + paras_json + "\n"
+        + indent + "}"
+    )
+
+
+def _norm_vol(name):
+    """卷名归一化：忽略「第/卷/-/·/空格/标点」差异，便于匹配。"""
+    s = re.sub(r'[\s\-—–·.．,，、()（）]', '', name or "")
+    for w in ("第", "卷", "部", "篇", "章"):
+        s = s.replace(w, "")
+    return s
+
+
+def _find_volume_chapters(block, target_name):
+    """在 volumes 结构中定位卷名匹配的 chapters 数组 → (open_pos, close_pos)。
+
+    - 指定 target_name 时按归一化卷名匹配（"第四卷-禁忌之战" 可匹配 "第四卷·禁忌之战"）；
+      找不到返回 None，由调用方决定是否新建卷。
+    - 未指定 target_name 时返回最后一个卷（增量续写默认追加到末卷）。
+    """
+    pat = re.compile(
+        r'\bname\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"?chapters"?\s*:\s*\[', re.S
+    )
+    key = _norm_vol(target_name) if target_name else None
+    last = None
+    for m in pat.finditer(block):
+        open_pos = m.end() - 1
+        close_pos = _match_close_bracket(block, open_pos)
+        if close_pos == -1:
+            continue
+        last = (open_pos, close_pos)
+        if key:
+            try:
+                raw = json.loads('"' + m.group(1) + '"')
+            except (json.JSONDecodeError, ValueError):
+                raw = m.group(1)
+            if _norm_vol(raw) == key:
+                return (open_pos, close_pos)
+    return None if key else last
+
+
+def _insert_into_array(block, open_pos, close_pos, obj_texts):
+    """把 obj_texts 追加到 block[open_pos, close_pos] 表示的数组末尾（结构安全）。"""
+    k = _array_tail(block, open_pos, close_pos)
+    has_content = k > open_pos
+    sep = ",\n" if has_content else "\n"
+    return (
+        block[:k + 1] + sep + ",\n".join(obj_texts)
+        + block[k + 1:close_pos] + block[close_pos:]
+    )
+
+
+def append_to_books(path, slug, book_title, chapters, source_note, volume_name=None):
+    """把章节数据追加/更新到 js/books.source.js（按章节标题去重，合并进已有块）。
 
     修复说明：
     - 旧章节块【原样保留】——不再整体反序列化后重新序列化，
       从根源上避免反斜杠指数累积。
     - 新章节写入前统一把 ASCII 直引号转为中文弯引号（convert_quotes），
       生成的数据无需转义引号。
-    - 支持 volumes 结构与旧扁平结构。
+    - volumes 结构下按【卷名】定位插入（volume_name），找不到则新建卷；
+      旧扁平 chapters 结构仍兼容。
     """
     backup(path)
     content = ""
@@ -259,40 +376,42 @@ def append_to_books(path, slug, book_title, chapters, source_note):
             print(f"  ℹ️  章节全部已存在（{len(chapters)} 章），跳过写入")
             return False
 
-        # 构造新章节对象文本（中文引号，JSON 序列化不会转义引号）
-        new_objs = []
-        for title, paras in new_chs:
-            paras_json = json.dumps(paras, ensure_ascii=False, indent=2).replace("\n", "\n        ")
-            new_objs.append(
-                "      {\n"
-                "        title: " + json.dumps(title, ensure_ascii=False) + ",\n"
-                "        content: " + paras_json + "\n"
-                "      }"
-            )
-
-        # 若是 volumes 结构，追加到第一个卷的 chapters 末尾；否则追加到扁平 chapters 末尾
-        if '"volumes"' in existing_block or "'volumes'" in existing_block:
-            # 在第一个 "chapters: [" 数组的末尾（对应第一个卷）插入新章节
-            arr_pat = re.compile(r'chapters:\s*\[(.*?)\n\s*\]', re.S)
-            am = arr_pat.search(existing_block)
-            if am:
-                insert_at = am.end(1)  # 数组内容末尾
-                sep = ",\n" if am.group(1).strip() else "\n"
-                new_block = (
-                    existing_block[:insert_at] + sep + "\n".join(new_objs) + existing_block[insert_at:]
-                )
+        if re.search(r'\bvolumes\s*:\s*\[', existing_block):
+            loc = _find_volume_chapters(existing_block, volume_name)
+            if loc is not None:
+                open_pos, close_pos = loc
+                indent = _line_indent(existing_block, close_pos) + "  "
+                objs = [chapter_obj_text(t, p, indent) for t, p in new_chs]
+                new_block = _insert_into_array(existing_block, open_pos, close_pos, objs)
+                print(f"  ↳ 追加 {len(new_chs)} 章到卷「{volume_name or '（末卷）'}」")
             else:
-                new_block = existing_block
-        else:
-            # 扁平结构：在 chapters 数组末尾追加
-            arr_pat = re.compile(r'chapters:\s*\[(.*?)\n\s*\]', re.S)
-            am = arr_pat.search(existing_block)
-            if am:
-                insert_at = am.end(1)
-                sep = ",\n" if am.group(1).strip() else "\n"
-                new_block = (
-                    existing_block[:insert_at] + sep + "\n".join(new_objs) + existing_block[insert_at:]
+                # 目标卷不存在 → 在 volumes 数组末尾新建一个卷
+                mvol = re.search(r'\bvolumes\s*:\s*\[', existing_block)
+                base = len(_line_indent(existing_block, mvol.start()))
+                vol_indent = " " * (base + 2)
+                ch_indent = " " * (base + 6)
+                objs = [chapter_obj_text(t, p, ch_indent) for t, p in new_chs]
+                vol_obj = (
+                    vol_indent + "{\n"
+                    + vol_indent + "  name: " + json.dumps(volume_name or book_title, ensure_ascii=False) + ",\n"
+                    + vol_indent + "  chapters: [\n"
+                    + ",\n".join(objs) + "\n"
+                    + vol_indent + "  ]\n"
+                    + vol_indent + "}"
                 )
+                open_pos = mvol.end() - 1
+                close_pos = _match_close_bracket(existing_block, open_pos)
+                new_block = _insert_into_array(existing_block, open_pos, close_pos, [vol_obj])
+                print(f"  ↳ 新建卷「{volume_name or book_title}」，写入 {len(new_chs)} 章")
+        else:
+            # 旧扁平 chapters 结构
+            m = re.search(r'\bchapters\s*:\s*\[', existing_block)
+            if m:
+                open_pos = m.end() - 1
+                close_pos = _match_close_bracket(existing_block, open_pos)
+                indent = _line_indent(existing_block, close_pos) + "  "
+                objs = [chapter_obj_text(t, p, indent) for t, p in new_chs]
+                new_block = _insert_into_array(existing_block, open_pos, close_pos, objs)
             else:
                 new_block = existing_block
 
@@ -312,23 +431,33 @@ def append_to_books(path, slug, book_title, chapters, source_note):
         print(f"  ℹ️  章节全部已存在（{len(chapters)} 章），跳过写入")
         return False
 
-    chs = []
-    for title, paras in new_chs:
-        paras_json = json.dumps(paras, ensure_ascii=False, indent=2).replace("\n", "\n      ")
-        chs.append(
-            "      {\n"
-            "        title: " + json.dumps(title, ensure_ascii=False) + ",\n"
-            "        content: " + paras_json + "\n"
-            "      }"
+    if volume_name:
+        chs = [chapter_obj_text(t, p, "        ") for t, p in new_chs]
+        body = (
+            "  title: " + json.dumps(book_title, ensure_ascii=False) + ",\n"
+            "  volumes: [\n"
+            "    {\n"
+            "      name: " + json.dumps(volume_name, ensure_ascii=False) + ",\n"
+            "      chapters: [\n"
+            + ",\n".join(chs) + "\n"
+            "      ]\n"
+            "    }\n"
+            "  ]\n"
         )
+    else:
+        chs = [chapter_obj_text(t, p, "      ") for t, p in new_chs]
+        body = (
+            "  title: " + json.dumps(book_title, ensure_ascii=False) + ",\n"
+            "  chapters: [\n"
+            + ",\n".join(chs) + "\n"
+            "  ]\n"
+        )
+
     block = (
         "\n/* 《" + book_title + "》 由 import_book.py 生成于 "
         + datetime.date.today().isoformat() + "，来源：" + source_note + " */\n"
         "window.BOOKS[" + json.dumps(slug, ensure_ascii=False) + "] = {\n"
-        "  title: " + json.dumps(book_title, ensure_ascii=False) + ",\n"
-        "  chapters: [\n"
-        + ",\n".join(chs) +
-        "\n  ]\n"
+        + body +
         "};\n"
     )
 
@@ -343,8 +472,9 @@ def append_to_books(path, slug, book_title, chapters, source_note):
     else:
         header = (
             "/* =====================================================\n"
-            "   拾卷 · 章节数据（由 import_book.py 自动生成）\n"
-            "   结构：window.BOOKS[slug] = { title, chapters: [{ title, content }] }\n"
+            "   拾卷 · 章节数据源（由 import_book.py 自动生成）\n"
+            "   结构：window.BOOKS[slug] = { title, volumes: [{ name, chapters: [{ title, content }] }] }\n"
+            "   本文件是唯一正文数据源；js/books.js 与 chapters/ 由 split_books.js 生成。\n"
             "   ===================================================== */\n"
             "window.BOOKS = window.BOOKS || {};\n\n"
             "(function(){\n  \"use strict\";\n\n"
@@ -472,6 +602,33 @@ def vol_suffix(vol_name):
 def count_words(chapters):
     return sum(len("".join(paras)) for _, paras in chapters)
 
+def _find_node():
+    """定位可用的 node 可执行文件（PATH 优先，其次托管目录）。"""
+    cands = [
+        shutil.which("node"),
+        r"C:\Users\Administrator\.workbuddy\binaries\node\versions\22.22.2-6\node.exe",
+    ]
+    for c in cands:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+def run_split():
+    """调用 node scripts/split_books.js，从 books.source.js 重建索引与分片。"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = os.path.join(root, "scripts", "split_books.js")
+    if not os.path.exists(script):
+        print("  ⚠️  未找到 scripts/split_books.js，请手动运行：node scripts/split_books.js")
+        return
+    node = _find_node()
+    if not node:
+        print("  ⚠️  未找到 node，请手动运行：node scripts/split_books.js")
+        return
+    print("\n🔧 正在重新生成目录索引与正文分片 ...")
+    rc = subprocess.call([node, script], cwd=root)
+    if rc != 0:
+        print("  ❌ split_books.js 执行失败，请检查上面的输出")
+
 # ---------- 主流程 ----------
 def main():
     if len(sys.argv) < 2:
@@ -497,6 +654,7 @@ def main():
     slug = params.get("slug")
     name = params.get("name")
     prefix = params.get("prefix", "")
+    volume = params.get("volume")
     author = params.get("author", "拾卷子")
     category = params.get("category", "科幻")
     status = params.get("status", "连载")
@@ -506,7 +664,7 @@ def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     js_dir = os.path.join(base_dir, "..", "js")
     novels_path = os.path.join(js_dir, "novels.js")
-    books_path = os.path.join(js_dir, "books.js")
+    source_path = os.path.join(js_dir, "books.source.js")  # 唯一正文数据源
 
     is_dir = os.path.isdir(src)
     src_disp = src.replace("\\", "/")
@@ -539,12 +697,14 @@ def main():
             "coverClass": "c1",
             "latest": latest
         }
-        ok = append_to_books(books_path, slug, name, chapters, src_disp)
+        ok = append_to_books(source_path, slug, name, chapters, src_disp,
+                             volume_name=volume)
         if ok:
             append_to_novels(novels_path, novel)
         print(f"\n✅ 导入完成（单文件 · {enc}）")
         print(f"   书名：{name} | slug：{slug}")
         print(f"   章节：{len(chapters)} 章 | 字数：约 {words}")
+        run_split()
         return
 
     # ---------- 模式 3：目录 ----------
@@ -574,17 +734,48 @@ def main():
             print("没有找到任何章节，退出。")
             sys.exit(1)
 
-        total_chapters = 0
-        total_words = 0
+        total_chapters = sum(len(c) for _, c in vols)
+        total_words = sum(count_words(c) for _, c in vols)
+
+        if slug:
+            # ---------- 合并进【一本书】的多卷（推荐：多卷长篇增量续写） ----------
+            book_title = name if name else os.path.basename(src)
+            changed = False
+            for vol_name, chapters in vols:
+                ok = append_to_books(source_path, slug, book_title, chapters,
+                                     src_disp + "/" + vol_name, volume_name=vol_name)
+                changed = changed or ok
+            if changed:
+                latest = vols[-1][1][-1][0] if vols and vols[-1][1] else ""
+                append_to_novels(novels_path, {
+                    "id": slug,
+                    "slug": slug,
+                    "name": book_title,
+                    "author": author,
+                    "tagline": tagline or f"《{book_title}》— 一键导入，简介待补充。",
+                    "desc": desc or f"《{book_title}》由导入脚本自动生成，可编辑 js/novels.js 补充简介。",
+                    "tags": [category],
+                    "category": category,
+                    "status": status,
+                    "words": total_words,
+                    "chapters": total_chapters,
+                    "coverClass": "c1",
+                    "latest": latest,
+                })
+            print(f"\n🎉 导入完成（合并进《{book_title}》，slug: {slug}）")
+            print(f"   共 {len(vols)} 卷，{total_chapters} 章，约 {total_words} 字")
+            run_split()
+            return
+
+        # ---------- 旧行为：每卷生成一本独立书 ----------
         latest_all = ""
         for vol_name, chapters in vols:
             vol_slug = (prefix + "-" if prefix else "") + vol_suffix(vol_name)
             vol_title = (name if name else os.path.basename(src)) + "·" + vol_name
             words = count_words(chapters)
-            total_chapters += len(chapters)
-            total_words += words
             latest_all = chapters[-1][0] if chapters else latest_all
-            ok = append_to_books(books_path, vol_slug, vol_title, chapters, src_disp + "/" + vol_name)
+            ok = append_to_books(source_path, vol_slug, vol_title, chapters,
+                                 src_disp + "/" + vol_name, volume_name=vol_name)
             if ok:
                 vol_novel = {
                     "id": "n" + datetime.datetime.now().strftime("%H%M%S") + vol_suffix(vol_name),
@@ -605,6 +796,7 @@ def main():
                 print(f"✅ 已写入《{vol_title}》（slug: {vol_slug}，{len(chapters)} 章，约 {words} 字）")
 
         print(f"\n🎉 导入完成（分卷目录）：共 {len(vols)} 卷，{total_chapters} 章，约 {total_words} 字")
+        run_split()
         return
 
     # 3b：平铺目录 —— 目录下多个 md 文件，每文件一章，合并为一本书
@@ -639,12 +831,14 @@ def main():
             "coverClass": "c1",
             "latest": latest
         }
-        ok = append_to_books(books_path, slug, name, chapters, src_disp)
+        ok = append_to_books(source_path, slug, name, chapters, src_disp,
+                             volume_name=volume)
         if ok:
             append_to_novels(novels_path, novel)
         print(f"\n✅ 导入完成（平铺目录 · {enc}）")
         print(f"   书名：{name} | slug：{slug}")
         print(f"   章节：{len(chapters)} 章 | 字数：约 {words}")
+        run_split()
         return
 
     print(f"❌ 目录「{src}」下既没有子目录（分卷），也没有 md 文件，无法导入。")

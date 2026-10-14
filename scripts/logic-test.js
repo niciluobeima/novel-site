@@ -24,6 +24,16 @@ const SLUG = "jinshi";
 const BOOK_NAME = "烬世：灰域觉醒";
 const TOTAL_CHAPTERS = 461;
 const VOLUME_COUNT = 5;
+// 阅读页测试用到的章节（拆包后正文在 chapters/ 独立文件，jsdom 不自动加载）
+const NEEDED_CH = [0, 1, 79, 80, TOTAL_CHAPTERS - 1];
+
+function injectChapters(window) {
+  window.__CH__ = window.__CH__ || {};
+  NEEDED_CH.forEach(i => {
+    const f = path.join(ROOT, "chapters", SLUG, String(i).padStart(3, "0") + ".js");
+    if (fs.existsSync(f)) window.eval(fs.readFileSync(f, "utf8"));
+  });
+}
 
 function makeDom(html, url) {
   const dom = new JSDOM(html, {
@@ -39,6 +49,8 @@ function makeDom(html, url) {
   // 执行数据脚本
   window.eval(novelsJs);
   window.eval(booksJs);
+  // 预注入测试所需章节正文
+  injectChapters(window);
   // 执行 main.js
   window.eval(mainJs);
   return dom;
@@ -164,9 +176,9 @@ function makeDom(html, url) {
   const shelf = JSON.parse(reader.window.localStorage.getItem("shijuan_shelf_v1") || "[]");
   check("阅读进度写入", shelf.length === 1 && shelf[0].slug === SLUG, shelf[0]?.chapterTitle);
 
-  // 顶部进度条
+  // 进度条已移除（阅读页不再显示任何进度线条）
   const progFill = reader.window.document.querySelector("#readerProgressFill");
-  check("阅读进度条存在", !!progFill, progFill ? `宽度 ${progFill.style.width}` : "缺失");
+  check("阅读页无进度条", !progFill, progFill ? "仍存在" : "已移除");
 
   // 目录抽屉按钮存在
   const catBtn = reader.window.document.querySelector("#readerCatalogBtn");
@@ -202,6 +214,21 @@ function makeDom(html, url) {
   // 章节下拉框按卷分组
   const optgroups = reader.window.document.querySelectorAll("#chapterSelect optgroup").length;
   check("阅读页下拉按卷分组", optgroups === VOLUME_COUNT, `${optgroups} 个 optgroup`);
+
+  // 点屏翻页：点击右侧 1/3 → 下一章
+  const pageEl = reader.window.document.querySelector("#readerPage");
+  const beforeTitle = reader.window.document.querySelector(".reader-title")?.textContent || "";
+  pageEl.dispatchEvent(new reader.window.MouseEvent("click", { bubbles: true, clientX: 900 }));
+  await new Promise(r => setTimeout(r, 80));
+  const afterTitle = reader.window.document.querySelector(".reader-title")?.textContent || "";
+  check("点屏右侧翻下一章", afterTitle !== beforeTitle && afterTitle.length > 0, `${beforeTitle} → ${afterTitle}`);
+
+  // 设置面板：自动下一章开关默认高亮
+  const autoOn = reader.window.document.querySelector(".rs-opt[data-autonext='on']");
+  check("读到底开关默认高亮", !!autoOn && autoOn.classList.contains("active"));
+
+  // 全屏按钮存在
+  check("全屏按钮存在", !!reader.window.document.querySelector("#readerFullBtn"));
   reader.window.close();
 
   // ---------- 阅读页：跨卷边界（第80章→第81章，即卷一末→卷二首） ----------
@@ -225,8 +252,8 @@ function makeDom(html, url) {
   check("阅读页大结局", endTitle.includes("第200章"), endTitle);
   const endNext = readerEnd.window.document.querySelector("#nextCh");
   if (endNext) check("大结局无下一章", endNext.hasAttribute("disabled"), "");
-  const endProg = readerEnd.window.document.querySelector("#readerProgressFill")?.style.width || "";
-  check("大结局进度100%", endProg === "100%", endProg);
+  const endProg = readerEnd.window.document.querySelector("#readerProgressFill");
+  check("大结局无进度条", !endProg);
   readerEnd.window.close();
 
   // 书架页需要预置进度数据
