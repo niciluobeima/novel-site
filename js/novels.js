@@ -51,33 +51,33 @@ window.NOVELS = [
   {
     id: "wdtfmysx",
     slug: "wdtfmysx",
-    name: "长篇版",
+    name: "我的天赋没有上限",
     author: "拾卷子",
-    tagline: "《长篇版》— 一键导入，简介待补充。",
-    desc: "《长篇版》由导入脚本自动生成，可编辑 js/novels.js 补充简介。",
-    tags: ["科幻"],
-    category: "科幻",
+    tagline: "废柴少年觉醒读数系统，一路逆袭打脸，天赋没有上限。",
+    desc: "读数D级少年觉醒神秘读数系统，从废柴到天骄，逆袭打脸之路。",
+    tags: ["玄幻"],
+    category: "玄幻",
     status: "连载",
-    words: 41934,
-    chapters: 33,
+    words: 120584,
+    chapters: 96,
     coverClass: "c1",
-    latest: "第033章 首轮·借力打力"
+    latest: "第096章 天衡的收网"
   },
 
   {
     id: "wycbzwx",
     slug: "wycbzwx",
-    name: "长篇版",
+    name: "我以残碑镇万仙",
     author: "拾卷子",
-    tagline: "《长篇版》— 一键导入，简介待补充。",
-    desc: "《长篇版》由导入脚本自动生成，可编辑 js/novels.js 补充简介。",
-    tags: ["科幻"],
-    category: "科幻",
+    tagline: "废脉杂役噬碑觉醒，吞噬修为步步逆袭，万仙皆碑。",
+    desc: "废脉少年陈渡觉醒噬碑金手指，吞噬修为升级，从杂役到破碑，逆袭打脸之路。",
+    tags: ["玄幻"],
+    category: "玄幻",
     status: "连载",
-    words: 40519,
-    chapters: 22,
+    words: 78041,
+    chapters: 43,
     coverClass: "c1",
-    latest: "第二卷《噬骨仙途》分卷大纲"
+    latest: "第四十三章 魏鸿"
   }
 ];
 

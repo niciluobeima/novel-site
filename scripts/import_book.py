@@ -297,7 +297,7 @@ def _find_volume_chapters(block, target_name):
     - 未指定 target_name 时返回最后一个卷（增量续写默认追加到末卷）。
     """
     pat = re.compile(
-        r'"name"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"?chapters"?\s*:\s*\[', re.S
+        r'"?name"?\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"?chapters"?\s*:\s*\[', re.S
     )
     key = _norm_vol(target_name) if target_name else None
     last = None

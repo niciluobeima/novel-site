@@ -82,7 +82,7 @@ def main():
     check("第四卷仍存在", len(v4) == 1, str(list(vols)))
     if v4:
         check("新章节进入第四卷", "第900章 测试甲" in vols[v4[0]] and "第901章 测试乙" in vols[v4[0]])
-        check("新章节未混入第一卷", "第900章 测试甲" not in vols.get("第一卷·灰籍", []))
+        check("新章节未混入第一卷", "第900章 测试甲" not in vols.get("第一卷-灰籍", []))
     check("总卷数未变", len(after["jinshi"]["volumes"]) == len(before["jinshi"]["volumes"]))
     check("总章数 +2", sum(len(v["titles"]) for v in after["jinshi"]["volumes"]) == base_count + 2)
 
@@ -119,8 +119,8 @@ def main():
     check("nily 卷数不变", len(after3["nily"]["volumes"]) == len(before["nily"]["volumes"]))
     check("jinshi 标题不变", after3["jinshi"]["title"] == "烬世：灰域觉醒")
     check("第一卷章数不变",
-          len([v for v in after3["jinshi"]["volumes"] if v["name"] == "第一卷·灰籍"][0]["titles"])
-          == len([v for v in before["jinshi"]["volumes"] if v["name"] == "第一卷·灰籍"][0]["titles"]))
+          len([v for v in after3["jinshi"]["volumes"] if v["name"] == "第一卷-灰籍"][0]["titles"])
+          == len([v for v in before["jinshi"]["volumes"] if v["name"] == "第一卷-灰籍"][0]["titles"]))
     check("无多余反斜杠", work and "\\\\\\" not in open(work, encoding="utf-8").read())
 
     shutil.rmtree(tmpdir, ignore_errors=True)
