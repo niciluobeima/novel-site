@@ -876,6 +876,93 @@ window.BOOKS["jinshi"] = {
   ]
 };
 
+window.BOOKS["wdtfmysx"] = {
+  title: "长篇版",
+  volumes: [
+    {
+      name: "第一卷-读数D级",
+      chapters: [
+        { title: "第001章 觉醒日" },
+        { title: "第002章 除名" },
+        { title: "第003章 三年后" },
+        { title: "第004章 面馆" },
+        { title: "第005章 废技自测" },
+        { title: "第006章 内循环" },
+        { title: "第007章 暗市规则" },
+        { title: "第008章 第一桶金" },
+        { title: "第009章 D级的自觉" },
+        { title: "第010章 醉汉的谢礼" },
+        { title: "第011章 暗市黑吃黑" },
+        { title: "第012章 抄你一下" },
+        { title: "第013章 那一招比原版干净" },
+        { title: "第014章 角落里的仪器" },
+        { title: "第015章 管局的雷达" },
+        { title: "第016章 沈知夏" },
+        { title: "第017章 对不上" },
+        { title: "第018章 外卖照常送" },
+        { title: "第019章 第一次交锋" },
+        { title: "第020章 回溯的盲区" },
+        { title: "第021章 黑市拍卖会" },
+        { title: "第022章 竞拍自己的秘密" },
+        { title: "第023章 撤单" },
+        { title: "第024章 渡鸦的执念" },
+        { title: "第025章 渡鸦上门" },
+        { title: "第026章 面馆地下" },
+        { title: "第027章 爷爷的电话" },
+        { title: "第028章 会武邀请函" },
+        { title: "第029章 老周的反对" },
+        { title: "第030章 报名" },
+        { title: "第031章 赛前盘口" },
+        { title: "第032章 顾北辰" },
+        { title: "第033章 首轮·借力打力" }
+      ]
+    }
+  ]
+};
+
+window.BOOKS["wycbzwx"] = {
+  title: "长篇版",
+  volumes: [
+    {
+      name: "第一卷-废脉镇碑",
+      chapters: [
+        { title: "第一章 测灵台上，判我废脉" },
+        { title: "第二章 父亲的头颅，妹妹的价" },
+        { title: "第三章 父亲死在这一天" },
+        { title: "第四章 黑石矿" },
+        { title: "第五章 哑叔" },
+        { title: "第六章 矿底的怨气" },
+        { title: "第七章 血染断碑" },
+        { title: "第八章 你还想活多久" },
+        { title: "第九章 蚀脉诀" },
+        { title: "第十章 夜里的第一个" },
+        { title: "第十一章 练气一层" },
+        { title: "第十二章 石大彪" },
+        { title: "第十三章 贾三思" },
+        { title: "第十四章 灵石的下落" },
+        { title: "第十五章 监工的账本" },
+        { title: "第十六章 三公子下矿" },
+        { title: "第十七章 选中的女孩" },
+        { title: "第十八章 破例" },
+        { title: "第一卷《废脉镇碑》分卷大纲" },
+        { title: "第一章" }
+      ]
+    },
+    {
+      name: "第三卷-万仙皆碑",
+      chapters: [
+        { title: "第三卷《万仙皆碑》分卷大纲" }
+      ]
+    },
+    {
+      name: "第二卷-噬骨仙途",
+      chapters: [
+        { title: "第二卷《噬骨仙途》分卷大纲" }
+      ]
+    }
+  ]
+};
+
 /* 工具函数：展平章节（带卷信息，不含正文） */
 window.getFlatChapters = function(slug) {
   const book = window.BOOKS && window.BOOKS[slug];

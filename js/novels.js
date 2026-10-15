@@ -46,6 +46,38 @@ window.NOVELS = [
     chapters: 518,
     coverClass: "c3",
     latest: "第518章 星海之门（大结局）"
+  },
+
+  {
+    id: "wdtfmysx",
+    slug: "wdtfmysx",
+    name: "长篇版",
+    author: "拾卷子",
+    tagline: "《长篇版》— 一键导入，简介待补充。",
+    desc: "《长篇版》由导入脚本自动生成，可编辑 js/novels.js 补充简介。",
+    tags: ["科幻"],
+    category: "科幻",
+    status: "连载",
+    words: 41934,
+    chapters: 33,
+    coverClass: "c1",
+    latest: "第033章 首轮·借力打力"
+  },
+
+  {
+    id: "wycbzwx",
+    slug: "wycbzwx",
+    name: "长篇版",
+    author: "拾卷子",
+    tagline: "《长篇版》— 一键导入，简介待补充。",
+    desc: "《长篇版》由导入脚本自动生成，可编辑 js/novels.js 补充简介。",
+    tags: ["科幻"],
+    category: "科幻",
+    status: "连载",
+    words: 40519,
+    chapters: 22,
+    coverClass: "c1",
+    latest: "第二卷《噬骨仙途》分卷大纲"
   }
 ];
 
