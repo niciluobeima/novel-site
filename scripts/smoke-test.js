@@ -325,6 +325,31 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   check("正文尺寸走 CSS 变量（手机端不再硬编码）", /\.reader-content[\s\S]{0,400}?var\(--reader-size[,)]/.test(cssText));
   check("章末缓冲样式存在且可调", /\.reader-bottom-buffer\{[^}]*height:\s*var\(--reader-buffer/.test(cssText));
 
+  /* ---- PWA 体检 ---- */
+  const manifestPath = path.join(ROOT, "manifest.webmanifest");
+  const swPath = path.join(ROOT, "sw.js");
+  const iconDir = path.join(ROOT, "icons");
+  const hasManifest = fs.existsSync(manifestPath);
+  const hasSw = fs.existsSync(swPath);
+  const manifestText = hasManifest ? fs.readFileSync(manifestPath, "utf8") : "";
+  const swText = hasSw ? fs.readFileSync(swPath, "utf8") : "";
+  const icons = hasManifest && fs.existsSync(iconDir) ? fs.readdirSync(iconDir) : [];
+  const manifestObj = hasManifest ? JSON.parse(manifestText) : {};
+
+  check("PWA manifest 存在且为合法 JSON", hasManifest && manifestText.trim().startsWith("{"), manifestPath);
+  check("PWA manifest 含 192/512 图标", hasManifest &&
+    manifestObj.icons.some(i => i.sizes === "192x192" && i.purpose === "any") &&
+    manifestObj.icons.some(i => i.sizes === "512x512" && i.purpose === "any") &&
+    manifestObj.icons.some(i => i.sizes === "512x512" && i.purpose === "maskable"), JSON.stringify((manifestObj.icons || []).map(i => i.sizes)));
+  check("PWA 图标文件齐全（192/512/maskable/favicon/apple-touch）", icons.includes("icon-192.png") && icons.includes("icon-512.png") && icons.includes("icon-maskable-512.png") && icons.includes("favicon-32.png") && icons.includes("apple-touch-icon-180.png"), icons.join(","));
+  check("Service Worker 存在", hasSw, swPath);
+  check("SW 预缓存核心壳", /PRECACHE/.test(swText) && /index\.html/.test(swText));
+  check("SW 处理正文分片离线", /chapters\//.test(swText) && /networkFirst/.test(swText));
+  check("所有页面注册 SW", Object.keys(htmls).every(k => /serviceWorker\.register\('\.\/sw\.js'\)/.test(htmls[k])));
+  check("所有页面含 manifest 链接", Object.keys(htmls).every(k => /rel="manifest"\s+href="manifest\.webmanifest"/.test(htmls[k])));
+  check("所有页面含 theme-color", Object.keys(htmls).every(k => /name="theme-color"\s+content="#6FAF8B"/.test(htmls[k])));
+  check("所有页面含 apple-touch-icon", Object.keys(htmls).every(k => /rel="apple-touch-icon"/.test(htmls[k])));
+
   /* ================= 7. 分片清单与索引瘦身 ================= */
   console.log("\n【7】分片清单与索引瘦身");
   function shardDir(slug) {
