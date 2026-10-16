@@ -125,15 +125,15 @@ nav.scrolled{box-shadow:0 4px 20px rgba(90,75,50,.07)}
 section{position:relative}
 .container{max-width:1120px;margin:0 auto;padding:0 20px}
 .page{ padding:130px 0 70px; }
-.page-head{text-align:center;margin-bottom:44px}
+.page-head{text-align:center;margin-bottom:28px}
 .section-tag{
   display:inline-block;font-family:var(--font-mono);font-size:12px;
   letter-spacing:.18em;text-transform:uppercase;color:var(--green-deep);
-  background:var(--green-soft);padding:4px 14px;border-radius:20px;margin-bottom:18px;
+  background:var(--green-soft);padding:4px 14px;border-radius:20px;margin-bottom:12px;
 }
 .section-title{
-  font-family:var(--font-serif);font-size:clamp(26px,4vw,38px);
-  font-weight:600;line-height:1.35;margin-bottom:14px;letter-spacing:.02em;
+  font-family:var(--font-serif);font-size:clamp(24px,3.4vw,34px);
+  font-weight:600;line-height:1.35;margin-bottom:10px;letter-spacing:.02em;
 }
 .section-sub{color:var(--muted);font-size:15px;max-width:560px;margin:0 auto}
 .reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
@@ -160,7 +160,7 @@ section{position:relative}
 
 /* ---------- Hero（首页） ---------- */
 .hero-center{
-  padding:140px 0 80px;
+  padding:90px 0 48px;
   text-align:center;
   background:
     radial-gradient(700px 360px at 50% -10%, rgba(168,213,186,.35), transparent 70%),
@@ -170,8 +170,8 @@ section{position:relative}
 .hero-center-inner{max-width:860px;margin:0 auto}
 .hero-center-content h1{
   font-family:var(--font-serif);
-  font-size:clamp(32px,4.6vw,50px);
-  font-weight:600;line-height:1.35;letter-spacing:.04em;margin-bottom:18px;
+  font-size:clamp(28px,3.6vw,42px);
+  font-weight:600;line-height:1.35;letter-spacing:.04em;margin-bottom:14px;
 }
 .hero-center-content h1 em{font-style:normal;color:var(--green-deep);position:relative}
 .hero-center-content h1 em::after{
@@ -179,10 +179,10 @@ section{position:relative}
   background:rgba(168,213,186,.4);border-radius:4px;z-index:-1;
 }
 .hero-center-content p{
-  color:var(--muted);font-size:16px;max-width:560px;margin:0 auto 32px;line-height:1.8;
+  color:var(--muted);font-size:15px;max-width:560px;margin:0 auto 22px;line-height:1.7;
 }
 /* 大搜索框 */
-.hero-search{max-width:600px;margin:0 auto 24px}
+.hero-search{max-width:560px;margin:0 auto 16px}
 .hero-search-form{
   display:flex;align-items:center;gap:0;
   background:var(--card);border:2px solid var(--green);
@@ -209,7 +209,7 @@ section{position:relative}
 .hero-search-btn:hover{background:#5FA07D}
 /* 热门标签 */
 .hero-search-tags{
-  display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px;
+  display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px;
 }
 .hs-label{font-size:13px;color:var(--muted)}
 .hs-tag{
@@ -219,7 +219,7 @@ section{position:relative}
 }
 .hs-tag:hover{border-color:var(--green-deep);color:var(--green-deep);transform:translateY(-1px)}
 .hero-note{
-  margin-top:24px;font-size:13px;color:var(--muted);
+  margin-top:16px;font-size:13px;color:var(--muted);
   display:flex;align-items:center;justify-content:center;gap:8px;
 }
 .hero-note .pulse{
@@ -228,7 +228,7 @@ section{position:relative}
 }
 
 /* ---------- 特性区 ---------- */
-.features{padding:32px 0 80px}
+.features{padding:24px 0 60px}
 .features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .feature-card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
@@ -244,7 +244,10 @@ section{position:relative}
 .f-desc{font-size:13px;color:var(--muted);line-height:1.7}
 
 /* ---------- 小说卡片 ---------- */
-.novel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px}
+.novel-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+  gap:20px;margin-top:28px;
+}
 .novel-card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
   overflow:hidden;transition:all .3s;cursor:pointer;text-decoration:none;color:inherit;
@@ -252,7 +255,7 @@ section{position:relative}
 }
 .novel-card:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
 .nc-cover{
-  aspect-ratio:3/4;position:relative;overflow:hidden;
+  height:160px;position:relative;overflow:hidden;
   display:flex;align-items:center;justify-content:center;
 }
 .nc-cover .cover-art{
@@ -261,10 +264,10 @@ section{position:relative}
 }
 .nc-cover .cover-title{
   position:relative;z-index:2;font-family:var(--font-serif);
-  font-size:22px;font-weight:700;color:var(--ink);
+  font-size:19px;font-weight:700;color:var(--ink);
   letter-spacing:.12em;writing-mode:vertical-rl;
   text-orientation:upright;
-  padding:10px 4px;
+  padding:8px 4px;
   background:rgba(255,255,255,.55);
   border-radius:8px;
   backdrop-filter:blur(2px);
@@ -274,17 +277,14 @@ section{position:relative}
 .nc-cover.c3 .cover-art{background:linear-gradient(160deg,#EDF1F4,#F4F7F9)}
 .nc-cover.c4 .cover-art{background:linear-gradient(160deg,#F1EDE6,#FAF6EF)}
 .nc-cover.c5 .cover-art{background:linear-gradient(160deg,#EFEBE2,#F8F3EA)}
-.nc-body{padding:18px 18px 20px;display:flex;flex-direction:column;flex:1}
-.nc-tag-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.nc-name{font-family:var(--font-serif);font-size:18px;font-weight:600;margin-bottom:6px}
-.nc-author{font-size:12px;color:var(--muted);margin-bottom:8px}
-.nc-desc{
-  font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.65;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-}
+.nc-body{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}
+.nc-tag-row{display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+.nc-name{font-family:var(--font-serif);font-size:15px;font-weight:600;margin-bottom:3px}
+.nc-author{font-size:12px;color:var(--muted);margin-bottom:4px}
+.nc-desc{display:none}
 .nc-foot{
   display:flex;justify-content:space-between;align-items:center;
-  border-top:1px solid var(--line);padding-top:12px;margin-top:auto;
+  border-top:1px solid var(--line);padding-top:8px;margin-top:auto;
 }
 .nc-status{font-size:12px;font-weight:600}
 .nc-status.ongoing{color:var(--green-deep)}
@@ -296,7 +296,7 @@ section{position:relative}
 /* ---------- 书城工具条 ---------- */
 .toolbar{
   display:flex;align-items:center;justify-content:space-between;
-  gap:14px;margin-top:32px;flex-wrap:wrap;
+  gap:14px;margin-top:20px;flex-wrap:wrap;
 }
 .search-box{
   position:relative;flex:1;min-width:220px;max-width:380px;
@@ -752,7 +752,10 @@ body.reader-theme-dark .reader-mask{background:rgba(0,0,0,.55)}
 
 /* ---------- 书架 ---------- */
 .shelf-hero{padding:130px 0 30px;text-align:center}
-.shelf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:36px}
+.shelf-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:22px;margin-top:36px;
+}
 .shelf-card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
   overflow:hidden;transition:all .3s;cursor:pointer;text-decoration:none;color:inherit;
@@ -847,11 +850,22 @@ footer{
 
 /* ---------- 响应式 ---------- */
 @media (max-width:960px){
-  .novel-grid{grid-template-columns:1fr 1fr}
+  .novel-grid{grid-template-columns:repeat(3,1fr);gap:14px}
   .features-grid{grid-template-columns:1fr 1fr}
   .detail-grid{grid-template-columns:1fr}
   .detail-cover-wrap{position:static;max-width:280px;margin:0 auto}
   .footer-grid{grid-template-columns:1fr 1fr}
+  /* 小屏/平板：书城卡片紧凑化，一行 3 本、一屏约 9 本 */
+  .novel-card .nc-cover{height:150px}
+  .novel-card .nc-cover .cover-title{font-size:15px;letter-spacing:.08em;padding:6px 3px}
+  .novel-card .nc-body{padding:8px 9px 10px}
+  .novel-card .nc-tag-row{display:none}
+  .novel-card .nc-name{font-size:14px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .novel-card .nc-author{display:none}
+  .novel-card .nc-desc{display:none}
+  .novel-card .nc-foot{justify-content:center;padding-top:6px}
+  .novel-card .nc-link{display:none}
+  .novel-card .nc-status{font-size:11px}
 }
 @media (max-width:720px){
   body{overflow-x:hidden}
@@ -885,7 +899,7 @@ footer{
   .shelf-hero .section-title{font-size:22px;margin-bottom:0}
   .shelf-grid{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
   /* 手机端书城卡片紧凑化：一行 3 本，一屏约 9 本 */
-  .novel-card .nc-cover{aspect-ratio:1/1}
+  .novel-card .nc-cover{aspect-ratio:1/1;height:auto}
   .novel-card .nc-cover .cover-title{font-size:14px;letter-spacing:.08em;padding:6px 2px}
   .novel-card .nc-body{padding:8px 8px 10px}
   .novel-card .nc-tag-row{display:none}

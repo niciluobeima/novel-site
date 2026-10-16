@@ -347,7 +347,7 @@ const click = (dom, el) => el.dispatchEvent(new dom.window.Event("click", { bubb
   check("SW 处理正文分片离线", /chapters\//.test(swText) && /networkFirst/.test(swText));
   check("所有页面注册 SW", Object.keys(htmls).every(k => /serviceWorker\.register\('\.\/sw\.js'\)/.test(htmls[k])));
   check("所有页面含 manifest 链接", Object.keys(htmls).every(k => /rel="manifest"\s+href="manifest\.webmanifest"/.test(htmls[k])));
-  check("所有页面含 theme-color", Object.keys(htmls).every(k => /name="theme-color"\s+content="#6FAF8B"/.test(htmls[k])));
+  check("所有页面含 theme-color", Object.keys(htmls).every(k => /name="theme-color"\s+content="#F8F2E6"/.test(htmls[k])));
   check("所有页面含 apple-touch-icon", Object.keys(htmls).every(k => /rel="apple-touch-icon"/.test(htmls[k])));
 
   /* ================= 7. 分片清单与索引瘦身 ================= */
